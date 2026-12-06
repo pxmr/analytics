@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, colorOf, fmt, pct, type Group, type Meta, type Overview, type SeriesData } from "./api";
+import {
+  api,
+  colorOf,
+  fmt,
+  pct,
+  type Group,
+  type Meta,
+  type Mode,
+  type Overview,
+  type SeriesData,
+} from "./api";
 import { Chart } from "./Chart";
-import type { Mode } from "./stack";
 
 const PRESETS = [
   { id: "24h", label: "24h", ms: 24 * 3600e3 },

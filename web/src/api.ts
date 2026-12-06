@@ -28,6 +28,7 @@ export type SeriesData = {
 };
 
 export type Group = "service" | "platform" | "client" | "status";
+export type Mode = "count" | "share";
 
 export type Meta = {
   services: { name: string; first_seen_ms: number; last_seen_ms: number }[];

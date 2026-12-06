@@ -52,11 +52,13 @@ safe: `(log_file, log_offset)` is unique, so a line cannot be counted twice.
 
 - **Scope** is a service or the whole host: chips across the top with each
   service's volume for the window. `all` is the default.
-- One stacked chart, split by a dimension chosen in the query line: `client
-  type`, `platform` or `status`. The default split is `client type` for the whole
-  host and `platform` for a single service.
-- Two measures: `count` (absolute, stacks to the window total) and `share %`
-  (each bucket normalised to 100, so composition reads directly).
+- One overlaid line chart, split by a dimension chosen in the query line:
+  `client type`, `platform` or `status`. Each series is drawn from zero on its
+  own — overlapping, not stacked — so a line's height is that category's real
+  value. The default split is `client type` for the whole host and `platform`
+  for a single service.
+- Two measures: `count` (absolute) and `share %` (each value as a percentage of
+  that bucket's total).
 - Below the chart, for the same visible window and scope: the other dimensions,
   status and path. The panel for the dimension already drawn is omitted, not
   duplicated.
