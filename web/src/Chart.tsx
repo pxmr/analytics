@@ -38,14 +38,14 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
       axes: [
         {
           stroke: "#6b6b75",
-          font: "11px ui-sans-serif, system-ui, sans-serif",
+          font: "12px ui-sans-serif, system-ui, sans-serif",
           grid: { stroke: "#1b1b1f", width: 1 },
           ticks: { stroke: "#29292f", width: 1 },
           gap: 6,
         },
         {
           stroke: "#6b6b75",
-          font: "11px 'JetBrains Mono', ui-monospace, monospace",
+          font: "12px 'JetBrains Mono', ui-monospace, monospace",
           size: 44,
           values: (_u, splits) =>
             splits.map((v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(v))),

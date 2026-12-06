@@ -90,7 +90,7 @@ export default function App() {
         <div className="mx-auto flex max-w-[1440px] items-center gap-6 px-5 py-3">
           <div className="flex items-baseline gap-3">
             <span className="text-[15px] font-semibold tracking-tight">analytics</span>
-            <span className="font-mono text-[11px] text-faint">read-only · caddy access logs</span>
+            <span className="font-mono text-[12px] text-faint">read-only · caddy access logs</span>
           </div>
 
           <div className="ml-auto flex items-center gap-1">
@@ -98,7 +98,7 @@ export default function App() {
               <button
                 key={p.id}
                 onClick={() => apply(p.id)}
-                className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                className={`rounded px-2.5 py-1 font-mono text-[12px] transition-colors ${
                   preset === p.id
                     ? "bg-panel-2 text-fg"
                     : "text-muted hover:bg-panel-2 hover:text-fg"
@@ -114,7 +114,7 @@ export default function App() {
                   setPreset("all");
                   setRange({ from: meta.range.min, to: meta.range.max });
                 }}
-                className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                className={`rounded px-2.5 py-1 font-mono text-[12px] transition-colors ${
                   preset === "all"
                     ? "bg-panel-2 text-fg"
                     : "text-muted hover:bg-panel-2 hover:text-fg"
@@ -126,7 +126,7 @@ export default function App() {
             {preset === "custom" && (
               <button
                 onClick={reset}
-                className="ml-1 rounded border border-line px-2.5 py-1 font-mono text-[11px] text-accent hover:bg-panel-2"
+                className="ml-1 rounded border border-line px-2.5 py-1 font-mono text-[12px] text-accent hover:bg-panel-2"
               >
                 reset zoom
               </button>
@@ -137,7 +137,7 @@ export default function App() {
 
       <main className="mx-auto max-w-[1440px] px-5 pb-16">
         {/* the query on screen, stated verbatim */}
-        <div className="overflow-x-auto border-b border-line py-2 font-mono text-[11px] text-muted">
+        <div className="overflow-x-auto border-b border-line py-2 font-mono text-[12px] text-muted">
           <span className="text-faint">query </span>
           count(requests) <span className="text-faint">·</span> by service{" "}
           <span className="text-faint">·</span> client: any{" "}
@@ -173,7 +173,7 @@ export default function App() {
               <button
                 key={s.name}
                 onClick={() => toggle(s.name)}
-                className={`group flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[11px] transition-colors ${
+                className={`group flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
                   off
                     ? "border-line text-faint"
                     : "border-line-2 bg-panel-2 text-fg hover:border-line-2"
@@ -188,7 +188,7 @@ export default function App() {
               </button>
             );
           })}
-          <span className="ml-auto font-mono text-[10px] text-faint">
+          <span className="ml-auto font-mono text-[12px] text-faint">
             drag to zoom · double-click to reset
           </span>
         </div>
@@ -222,7 +222,7 @@ export default function App() {
           <Panel title="path" rows={overview?.paths ?? []} total={total} limit={24} wide />
         </div>
 
-        <footer className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 font-mono text-[10px] text-faint">
+        <footer className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 font-mono text-[12px] text-faint">
           <span>
             data {meta ? `${day(meta.range.min)} → ${day(meta.range.max)}` : "…"}
           </span>
@@ -238,9 +238,9 @@ export default function App() {
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="bg-ink px-4 py-3">
-      <div className="font-mono text-[10px] tracking-widest text-faint uppercase">{label}</div>
+      <div className="font-mono text-[12px] tracking-widest text-faint uppercase">{label}</div>
       <div className="mt-1 text-2xl font-medium tracking-tight">{value}</div>
-      {hint && <div className="mt-0.5 font-mono text-[10px] text-faint">{hint}</div>}
+      {hint && <div className="mt-0.5 font-mono text-[12px] text-faint">{hint}</div>}
     </div>
   );
 }
@@ -267,12 +267,12 @@ function Panel({
   return (
     <section className="rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
-        <h2 className="font-mono text-[10px] tracking-widest text-muted uppercase">{title}</h2>
-        <span className="font-mono text-[10px] text-faint">{fmt(total)} req</span>
+        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">{title}</h2>
+        <span className="font-mono text-[12px] text-faint">{fmt(total)} req</span>
       </div>
       <div className={wide ? "grid gap-x-8 px-3 py-2 md:grid-cols-2" : "px-3 py-2"}>
         {shown.length === 0 && (
-          <p className="py-6 text-center font-mono text-[11px] text-faint">{empty ?? "no data"}</p>
+          <p className="py-6 text-center font-mono text-[12px] text-faint">{empty ?? "no data"}</p>
         )}
         {shown.map((r) => (
           <div key={r.key} className="group relative flex items-center gap-2 py-[3px]">
@@ -280,20 +280,20 @@ function Panel({
               className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
               style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
             />
-            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[11px] text-fg/90">
+            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
               {r.key === "??" ? "unknown" : r.key}
             </span>
-            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[11px] text-fg/80">
+            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
               {fmt(r.count)}
             </span>
-            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[10px] text-faint">
+            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
               {pct(r.count, total)}
             </span>
           </div>
         ))}
       </div>
       {note && (
-        <div className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-faint">{note}</div>
+        <div className="border-t border-line px-3 py-1.5 font-mono text-[12px] text-faint">{note}</div>
       )}
     </section>
   );
