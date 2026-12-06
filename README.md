@@ -34,19 +34,35 @@ Umami recorded 131 events — that gap is the point.
 
 ## Shape
 
+Three layers, and only one of them is truth:
+
 ```
-  Caddy ──► /var/log/caddy/<service>.log     JSON, one line per request
-                 │  (read-only mount)
-                 ▼
-            ingest ──► analytics.db            SQLite, append-only events
+  Caddy ──► /var/log/caddy/<service>.log        JSON, one line per request
                  │
                  ▼
-             query API ──► one screen          timeline · country · platform · path
+          data/raw/<file>.log.gz                 tier 0: verbatim, gzipped,
+                 │                               immutable, never rewritten
+                 ▼
+            ingest ──► analytics.db              tier 1: projection, disposable
+                 │
+                 ▼
+             query API ──► one screen            tier 2: a view, never raw
 ```
 
-Ingest tails the rotated log files and inserts rows. It never writes to Caddy,
-never touches an app, and never mutates a row after insert. Re-running ingest is
-safe: `(log_file, log_offset)` is unique, so a line cannot be counted twice.
+**Tier 0 is the reference.** `tools/archive.py` copies each rotated log file
+through gzip without parsing, filtering, reordering or merging, then leaves the
+original alone. At this host's volume that is ~50 MB for 25 days, ~750 MB/year.
+
+**Tier 1 is a projection of tier 0** and may be thrown away at any time. Every
+row keeps `(log_file, log_offset)`, so a number on screen can be traced to one
+raw line, and changing a parser rule means re-running ingest — not losing
+history.
+
+**Tier 2 never reads raw.** It only queries the projection.
+
+Ingest never writes to Caddy, never touches an app, and never mutates a row
+after insert. Re-running it is safe: `(log_file, log_offset)` is unique, so a
+line cannot be counted twice, and an already-ingested archive is skipped.
 
 ## The screen
 
@@ -120,24 +136,26 @@ any derived table can be rebuilt.
 README.md              this file
 docs/mapping.md        Caddy log line → event columns, what is and isn't derivable
 docs/schema.sql        SQLite schema
-tools/ingest.py        throwaway local ingest: data/logs → data/analytics.db
+tools/archive.py       copy rotated logs verbatim into data/raw (<file>.log.gz)
+tools/ingest.py        throwaway projection: data/raw → data/analytics.db
 server/                Hono API over the SQLite file (node:sqlite, no build step)
 web/                   Vite + React + Tailwind + uPlot, the actual product
-data/                  gitignored: log copy, analytics.db
+data/                  gitignored: logs, raw archive, analytics.db
 ```
 
 ## Run it
 
 ```sh
 # one-time: copy the host's log volume into data/logs, then
-python3 tools/ingest.py --fresh    # ~75s for 594k requests
+python3 tools/archive.py            # data/logs → data/raw, ~50 MB, verbatim
+python3 tools/ingest.py --fresh     # data/raw → analytics.db, ~85s for 594k requests
 npm install
-npm run dev                        # api :8787, web :5173
+npm run dev                         # api :8787, web :5173
 ```
 
-`tools/ingest.py` is a throwaway: it exists to give the UI real data locally.
-The API reads `data/analytics.db` (override with `DB=...`) and caches each
-window for 15s.
+`tools/archive.py` and `tools/ingest.py` are pipeline stages, not the product:
+they exist to turn real logs into something the UI can query. The API reads
+`data/analytics.db` (override with `DB=...`) and caches each window for 15s.
 
 ## Status
 

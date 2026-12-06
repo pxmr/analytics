@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Throwaway ingest: Caddy JSON access logs -> data/analytics.db.
+"""Throwaway ingest: raw access log archive -> data/analytics.db.
 
-Not the product. Its only job is to turn the local log copy into something the
-UI can query, using the mapping in docs/mapping.md. Stdlib only, single pass,
-idempotent on (log_file, log_offset).
+Reads tier 0 (data/raw, the untouched gzipped log lines) and writes a
+projection. Not the product: its only job is to make the archived lines
+queryable. Stdlib only, single pass, idempotent on (log_file, log_offset).
 """
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -17,7 +18,7 @@ import time
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_LOGS = os.path.join(ROOT, "data", "logs")
+DEFAULT_LOGS = os.path.join(ROOT, "data", "raw")
 DEFAULT_DB = os.path.join(ROOT, "data", "analytics.db")
 SCHEMA = os.path.join(ROOT, "docs", "schema.sql")
 
@@ -99,6 +100,8 @@ def platform_of(ua):
 
 
 def service_of(filename):
+    if filename.endswith(".gz"):
+        filename = filename[:-3]
     m = LOG_NAME.match(filename)
     return m.group("svc") if m else os.path.splitext(filename)[0]
 
@@ -126,18 +129,27 @@ def visitor_id(conn, ts_ms, ip, ua):
 
 
 def ingest_file(conn, path, filename, counters):
-    svc = service_of(filename)
+    # Archives carry the original file name; offsets always refer to that
+    # (uncompressed) byte stream, so the same line has one stable address.
+    source = filename[:-3] if filename.endswith(".gz") else filename
+    immutable = filename.endswith(".gz")
+    svc = service_of(source)
+
     start = 0
     inode = os.stat(path).st_ino
     row = conn.execute(
-        "SELECT log_offset, inode FROM ingest_cursor WHERE log_file = ?", (filename,)
+        "SELECT log_offset, inode FROM ingest_cursor WHERE log_file = ?", (source,)
     ).fetchone()
     if row and row[1] == inode:
+        if immutable:
+            counters["skipped_files"] += 1
+            return
         start = row[0]
 
     rows = []
     offset = start
-    with open(path, "rb") as f:
+    stream = gzip.open(path, "rb") if immutable else open(path, "rb")
+    with stream as f:
         if start:
             f.seek(start)
         for raw in f:
@@ -173,7 +185,7 @@ def ingest_file(conn, path, filename, counters):
                 platform_of(ua), None,     # platform, browser
                 ctype, reason,
                 visitor_id(conn, ts_ms, ip, ua),
-                filename, line_offset,
+                source, line_offset,
             ))
             if len(rows) >= 2000:
                 flush(conn, rows, counters)
@@ -184,7 +196,7 @@ def ingest_file(conn, path, filename, counters):
         "INSERT INTO ingest_cursor (log_file, log_offset, inode, updated_at) VALUES (?, ?, ?, ?) "
         "ON CONFLICT(log_file) DO UPDATE SET log_offset=excluded.log_offset, "
         "inode=excluded.inode, updated_at=excluded.updated_at",
-        (filename, offset, inode, time.time()),
+        (source, offset, inode, time.time()),
     )
     counters["files"] += 1
     return offset
@@ -221,8 +233,10 @@ def main():
     with open(SCHEMA) as f:
         conn.executescript(f.read())
 
-    counters = {"files": 0, "inserted": 0, "skipped": 0, "bad": 0}
-    names = sorted(f for f in os.listdir(args.logs) if f.endswith(".log"))
+    counters = {"files": 0, "skipped_files": 0, "inserted": 0, "skipped": 0, "bad": 0}
+    names = sorted(
+        f for f in os.listdir(args.logs) if f.endswith(".log") or f.endswith(".log.gz")
+    )
     for i, name in enumerate(names, 1):
         path = os.path.join(args.logs, name)
         before = counters["inserted"]
@@ -242,8 +256,9 @@ def main():
 
     total = conn.execute("SELECT count(*) FROM event").fetchone()[0]
     print(
-        f"files={counters['files']} inserted={counters['inserted']} "
-        f"skipped={counters['skipped']} bad={counters['bad']} total={total}"
+        f"files={counters['files']} skipped_files={counters['skipped_files']} "
+        f"inserted={counters['inserted']} skipped_rows={counters['skipped']} "
+        f"bad={counters['bad']} total={total}"
     )
     conn.close()
 

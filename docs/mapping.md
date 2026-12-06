@@ -7,6 +7,7 @@ One Caddy access line is one event row. Nothing is aggregated at ingest.
 ```
 /var/log/caddy/<service>.log            inside the Caddy container
 /var/lib/docker/volumes/edge_access-logs/_data/<service>.log   on the host
+data/raw/<service>.log.gz               archived verbatim; ingest reads this
 ```
 
 One file per service, rotated daily and capped by size
