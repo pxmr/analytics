@@ -58,8 +58,8 @@ if a CDN is ever put in front — otherwise every country becomes the CDN's.
 
 | column          | from                        | rule                                                         |
 | --------------- | --------------------------- | ------------------------------------------------------------ |
-| `country`       | `client_ip`                 | GeoLite2 lookup → ISO-3166 alpha-2; null if no database      |
-| `asn`, `as_org` | `client_ip`                 | GeoLite2-ASN                                                 |
+| `country`       | `client_ip`                 | MMDB lookup (GeoLite2 or DB-IP) → ISO-3166 alpha-2; null without a database |
+| `asn`, `as_org` | `client_ip`                 | MMDB ASN lookup; null without a database                     |
 | `platform`      | `user_agent`                | `windows` / `macos` / `linux` / `android` / `ios` / `other`  |
 | `browser`       | `user_agent`                | coarse family; left null until the parser is chosen          |
 | `client_type`   | `user_agent`, `client_ip`   | `human` / `bot` / `unknown`, from the versioned rule list    |

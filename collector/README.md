@@ -71,6 +71,23 @@ The projection has a schema version (`meta.schema_version`). A build that finds
 an older one refuses to write and tells you to re-run with `--fresh`. The
 projection is disposable; migrations are not a feature yet.
 
+## GeoIP (optional)
+
+`ingest --geoip <city.mmdb> --asn <asn.mmdb>` fills `country`, `asn` and
+`as_org`. Without the files both stay `NULL`; nothing is guessed.
+
+Any MMDB works. The free, no-account option is **DB-IP Lite** (CC BY 4.0):
+
+```sh
+curl -sSL https://download.db-ip.com/free/dbip-city-lite-$(date +%Y-%m).mmdb.gz | gunzip > city.mmdb
+curl -sSL https://download.db-ip.com/free/dbip-asn-lite-$(date +%Y-%m).mmdb.gz  | gunzip > asn.mmdb
+```
+
+MaxMind GeoLite2 works the same way if you have a licence key. The data
+refreshes monthly: replace the files and re-ingest with `--fresh` to backfill.
+Attribution for DB-IP Lite is required: "IP geolocation by DB-IP
+(https://db-ip.com), CC BY 4.0".
+
 ## Container
 
 The deployment unit is an image, because the Caddy log volume is root-owned

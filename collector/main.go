@@ -48,9 +48,11 @@ usage:
       archive, and never touches the live file Caddy is still appending to.
 
   collector ingest [--src data/raw] [--live data/logs] [--db data/analytics.db]
-                   [--key data/visitor.key] [--fresh]
+                   [--key data/visitor.key] [--geoip <city.mmdb>] [--asn <asn.mmdb>]
+                   [--fresh]
       Build the queryable projection from the archive plus the live files.
       Idempotent; rotating a live file into an archive cannot double-count it.
+      GeoIP is optional; without it country/asn stay NULL.
 
   collector prune [--src data/raw] [--db data/analytics.db]
                   [--keep-raw-days 90] [--dry-run]

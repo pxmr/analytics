@@ -59,6 +59,7 @@ var tlsNames = map[int]string{769: "TLS1.0", 770: "TLS1.1", 771: "TLS1.2", 772: 
 type ingester struct {
 	db  *sql.DB
 	key []byte
+	geo *geoip
 }
 
 func runIngest(args []string) error {
@@ -67,6 +68,8 @@ func runIngest(args []string) error {
 	live := fs.String("live", "data/logs", "directory holding the live <service>.log files")
 	dbPath := fs.String("db", "data/analytics.db", "SQLite database to build")
 	keyPath := fs.String("key", "data/visitor.key", "visitor hash key (created if absent)")
+	geoCity := fs.String("geoip", "", "MMDB city database (optional)")
+	geoASN := fs.String("asn", "", "MMDB ASN database (optional)")
 	fresh := fs.Bool("fresh", false, "delete the database first")
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -108,7 +111,13 @@ func runIngest(args []string) error {
 		return err
 	}
 
-	g := &ingester{db: db, key: key}
+	geo, err := openGeoIP(*geoCity, *geoASN)
+	if err != nil {
+		return err
+	}
+	defer geo.Close()
+
+	g := &ingester{db: db, key: key, geo: geo}
 
 	archives, err := list(*src, ".log.gz")
 	if err != nil {
@@ -360,10 +369,22 @@ func (g *ingester) row(rec *logLine, service, name string, ino uint64, lineOffse
 		tlsArg = name
 	}
 
+	country, asn, org := g.geo.lookup(ip)
+	var countryArg, asnArg, orgArg any
+	if country != "" {
+		countryArg = country
+	}
+	if asn != 0 {
+		asnArg = asn
+	}
+	if org != "" {
+		orgArg = org
+	}
+
 	return []any{
 		tsMS, service, rec.Request.Host, strings.ToUpper(rec.Request.Method),
 		path, rec.Status, rec.Duration * 1000, bytesArg, rec.Request.Proto, tlsArg,
-		ip, ua, refererArg, nil, nil, nil, platformOf(ua), nil,
+		ip, ua, refererArg, countryArg, asnArg, orgArg, platformOf(ua), nil,
 		clientType, reason, g.visitor(tsMS, ip, ua), name, ino, lineOffset,
 	}
 }
