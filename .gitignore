@@ -16,3 +16,7 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# go binaries
+/bin/
+collector/collector

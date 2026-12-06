@@ -49,7 +49,7 @@ Three layers, and only one of them is truth:
              query API ──► one screen            tier 2: a view, never raw
 ```
 
-**Tier 0 is the reference.** `collector/archive.py` copies each rotated log file
+**Tier 0 is the reference.** `collector archive` copies each rotated log file
 through gzip without parsing, filtering, reordering or merging, then leaves the
 original alone. At this host's volume that is ~50 MB for 25 days, ~750 MB/year.
 
@@ -135,9 +135,8 @@ any derived table can be rebuilt.
 ```
 README.md              this file
 docs/mapping.md        Caddy log line → event columns, what is and isn't derivable
-docs/schema.sql        SQLite schema
-collector/archive.py       copy rotated logs verbatim into data/raw (<file>.log.gz)
-collector/ingest.py        throwaway projection: data/raw → data/analytics.db
+collector/             Go: `archive` (verbatim copy) and `ingest` (projection)
+collector/schema.sql   the projection's schema, embedded in the binary
 server/                Hono API over the SQLite file (node:sqlite, no build step)
 web/                   Vite + React + Tailwind + uPlot, the actual product
 data/                  gitignored: logs, raw archive, analytics.db
@@ -147,14 +146,14 @@ data/                  gitignored: logs, raw archive, analytics.db
 
 ```sh
 # one-time: copy the host's log volume into data/logs, then
-python3 collector/archive.py            # data/logs → data/raw, ~50 MB, verbatim
-python3 collector/ingest.py --fresh     # data/raw → analytics.db, ~85s for 594k requests
+go run ./collector archive            # data/logs → data/raw, ~50 MB, verbatim
+go run ./collector ingest --fresh     # data/raw → analytics.db, ~60s for 594k requests
 npm install
-npm run dev                         # api :8787, web :5173
+npm run dev                          # api :8787, web :5173
 ```
 
-`collector/archive.py` and `collector/ingest.py` are pipeline stages, not the product:
-they exist to turn real logs into something the UI can query. The API reads
+The `collector` stages are not the product: they exist to turn real logs into
+something the UI can query. The API reads
 `data/analytics.db` (override with `DB=...`) and caches each window for 15s.
 
 ## Status
