@@ -41,17 +41,58 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const qs = (from: number, to: number, scope: string) =>
+/** Panel-row filters: dimension -> accepted values. AND across, OR within. */
+export type Filters = Record<string, string[]>;
+
+const fqs = (filters: Filters) =>
+  Object.entries(filters)
+    .flatMap(([dim, values]) => values.map((v) => `&f=${dim}:${encodeURIComponent(v)}`))
+    .join("");
+
+const qs = (from: number, to: number, scope: string, filters: Filters) =>
   `from=${Math.round(from)}&to=${Math.round(to)}${
     scope && scope !== "all" ? `&service=${encodeURIComponent(scope)}` : ""
-  }`;
+  }${fqs(filters)}`;
+
+export type RequestRow = {
+  ts_ms: number;
+  service: string;
+  method: string;
+  path: string;
+  status: number;
+  client_type: string;
+  client_reason: string;
+  platform: string | null;
+  country: string | null;
+  client_ip: string;
+  bytes: number | null;
+  duration_ms: number;
+};
 
 export const api = {
   meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
-  overview: (from: number, to: number, scope: string, signal?: AbortSignal) =>
-    get<Overview>(`/api/overview?${qs(from, to, scope)}`, signal),
-  series: (from: number, to: number, group: Group, scope: string, signal?: AbortSignal) =>
-    get<SeriesData>(`/api/series?${qs(from, to, scope)}&group=${group}`, signal),
+  overview: (from: number, to: number, scope: string, filters: Filters, signal?: AbortSignal) =>
+    get<Overview>(`/api/overview?${qs(from, to, scope, filters)}`, signal),
+  series: (
+    from: number,
+    to: number,
+    group: Group,
+    scope: string,
+    filters: Filters,
+    signal?: AbortSignal,
+  ) => get<SeriesData>(`/api/series?${qs(from, to, scope, filters)}&group=${group}`, signal),
+  requests: (
+    from: number,
+    to: number,
+    scope: string,
+    filters: Filters,
+    limit: number,
+    signal?: AbortSignal,
+  ) =>
+    get<{ rows: RequestRow[]; limit: number }>(
+      `/api/requests?${qs(from, to, scope, filters)}&limit=${limit}`,
+      signal,
+    ),
 };
 
 export const COLORS = [

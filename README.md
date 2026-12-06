@@ -81,13 +81,18 @@ line cannot be counted twice, and an already-ingested archive is skipped.
   status and path. The panel for the dimension already drawn is omitted, not
   duplicated.
 - The chart is the filter. Zoom or brush a range and every panel re-scopes to
-  it. Every applied filter is a visible chip; removing it is one click.
-- A readable line always states the query on screen, and the measure, scope and
-  group are editable right there, e.g.
-  `share % requests · scope: unrom · by platform · 7d · 6h`.
+  it. Clicking any row in any panel adds an explicit condition to the query
+  (`platform=android`, `client=bot`, `path=/devices`, …), shown as a removable
+  chip; rows compose (AND across dimensions, OR within one). `clear` removes all.
+- Below the panels, a **requests** table shows the latest 50 individual lines
+  that match the current window, scope and filters: time, status, client and its
+  reason, platform, path, IP, duration. That is the drill-down; there is no
+  separate hidden query.
+- A readable line always states the query on screen, and the measure, scope,
+  group and filters are editable right there, e.g.
+  `share % requests · scope: unrom · by platform · platform=android · 7d · 6h`.
 - Legend chips hide a band in the chart only (marked "chart only" while active);
-  they are not a filter. Click a row → the individual requests behind that
-  count is the next thing to build.
+  they are not a filter.
 
 ## Scale (measured 2026-12-06)
 

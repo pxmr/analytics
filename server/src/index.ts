@@ -33,6 +33,50 @@ function scopeOf(c: { req: { query: (k: string) => string | undefined } }) {
   return s && s !== "all" ? s : null;
 }
 
+/** Dimensions a panel row can filter on. Keys are the query-line names. */
+const FILTER_EXPR: Record<string, string> = {
+  client: "client_type",
+  platform: "coalesce(platform, 'unknown')",
+  status: "(status / 100) || 'xx'",
+  country: "coalesce(country, '??')",
+  path: "path",
+  host: "host",
+  method: "method",
+};
+
+type Filters = { sql: string; params: string[]; key: string };
+
+/** f=client:bot&f=platform:android — AND across dimensions, OR within one. */
+function filtersOf(c: { req: { queries: (k: string) => string[] | undefined } }): Filters {
+  const raw = c.req.queries("f") ?? [];
+  const byDim = new Map<string, Set<string>>();
+  for (const item of raw) {
+    const i = item.indexOf(":");
+    if (i < 1) continue;
+    const dim = item.slice(0, i);
+    const value = item.slice(i + 1);
+    if (!FILTER_EXPR[dim] || value === "") continue;
+    if (!byDim.has(dim)) byDim.set(dim, new Set());
+    byDim.get(dim)!.add(value);
+  }
+
+  const parts: string[] = [];
+  const params: string[] = [];
+  const key: string[] = [];
+  for (const dim of [...byDim.keys()].sort()) {
+    const values = [...byDim.get(dim)!].sort();
+    parts.push(`${FILTER_EXPR[dim]} IN (${values.map(() => "?").join(",")})`);
+    params.push(...values);
+    key.push(`${dim}=${values.join(",")}`);
+  }
+
+  return {
+    sql: parts.length ? " and " + parts.join(" and ") : "",
+    params,
+    key: key.join("|") || "-",
+  };
+}
+
 // Same window asked twice (a reload, a panel toggle, a re-render) should not
 // pay for the scan again. Rows never change under a running server in the
 // local snapshot, and 15s keeps a live-in-memory variant honest.
@@ -62,17 +106,18 @@ app.get("/api/overview", (c) => {
   const { from, to } = windowOf(c);
   const { step, label } = pickStep(to - from);
   const scope = scopeOf(c);
+  const filters = filtersOf(c);
 
-  const body = memo(`ov:${scope ?? "*"}:${from}:${to}`, () => {
-    const sf = scope ? " and service = ?" : "";
-    const sp = scope ? [scope] : [];
+  const body = memo(`ov:${scope ?? "*"}:${filters.key}:${from}:${to}`, () => {
+    const where = (scope ? " and service = ?" : "") + filters.sql;
+    const wparams = [...(scope ? [scope] : []), ...filters.params];
 
     const totals = q(
       `select count(*) as total, count(distinct visitor) as visitors, count(distinct client_ip) as ips
-         from event where ts_ms >= ? and ts_ms <= ?${sf}`,
+         from event where ts_ms >= ? and ts_ms <= ?${where}`,
       from,
       to,
-      ...sp,
+      ...wparams,
     )[0];
 
     // One materialised scan, then cheap groups over it. Splitting this into a
@@ -81,7 +126,7 @@ app.get("/api/overview", (c) => {
       `WITH f AS MATERIALIZED (
          SELECT service, client_type, platform, (status / 100) || 'xx' AS st,
                 path, coalesce(country, '??') AS country
-           FROM event WHERE ts_ms >= ? AND ts_ms <= ?${sf}
+           FROM event WHERE ts_ms >= ? AND ts_ms <= ?${where}
        )
        SELECT 'client' AS dim, client_type AS key, count(*) AS count FROM f GROUP BY 2
        UNION ALL SELECT 'platform', platform, count(*) FROM f GROUP BY 2
@@ -92,18 +137,19 @@ app.get("/api/overview", (c) => {
        )`,
       from,
       to,
-      ...sp,
+      ...wparams,
     );
 
     // The scope chips need every service's volume even while one is selected,
-    // so this one is deliberately not filtered by the current scope.
-    const services = memo(`svc:${from}:${to}`, () =>
+    // so this is filtered by everything except the service scope.
+    const services = memo(`svc:${filters.key}:${from}:${to}`, () =>
       q(
         `select service as key, count(*) as count
-           from event where ts_ms >= ? and ts_ms <= ?
+           from event where ts_ms >= ? and ts_ms <= ?${filters.sql}
           group by 1 order by 2 desc`,
         from,
         to,
+        ...filters.params,
       ),
     );
 
@@ -160,22 +206,23 @@ app.get("/api/series", (c) => {
   const { from, to } = windowOf(c);
   const { step, label } = pickStep(to - from);
   const scope = scopeOf(c);
+  const filters = filtersOf(c);
   const group = GROUPS[c.req.query("group") ?? ""] ? (c.req.query("group") as string) : "client";
   const { expr, names: fixed } = GROUPS[group];
 
-  const body = memo(`se:${scope ?? "*"}:${group}:${from}:${to}`, () => {
-    const sf = scope ? " and service = ?" : "";
-    const sp = scope ? [scope] : [];
+  const body = memo(`se:${scope ?? "*"}:${filters.key}:${group}:${from}:${to}`, () => {
+    const where = (scope ? " and service = ?" : "") + filters.sql;
+    const wparams = [...(scope ? [scope] : []), ...filters.params];
 
     const rows = q(
       `select ${expr} as key, (ts_ms / ${step}) * ${step} as bucket, count(*) as count
          from event
-        where ts_ms >= ? and ts_ms <= ?${sf}
+        where ts_ms >= ? and ts_ms <= ?${where}
         group by 1, 2
         order by 2`,
       from,
       to,
-      ...sp,
+      ...wparams,
     );
 
     const first = Math.ceil(from / step) * step;
@@ -211,18 +258,23 @@ app.get("/api/series", (c) => {
 app.get("/api/requests", (c) => {
   const { from, to } = windowOf(c);
   const scope = scopeOf(c);
-  const sf = scope ? " and service = ?" : "";
+  const filters = filtersOf(c);
+  const limit = Math.min(500, Math.max(1, Number(c.req.query("limit")) || 50));
+  const where = (scope ? " and service = ?" : "") + filters.sql;
+  const params = [...(scope ? [scope] : []), ...filters.params];
+
   const rows = q(
     `select ts_ms, service, method, path, status, client_type, client_reason,
-            platform, country, bytes, duration_ms
+            platform, country, client_ip, bytes, duration_ms
        from event
-      where ts_ms >= ? and ts_ms <= ?${sf}
-      order by ts_ms desc limit 200`,
+      where ts_ms >= ? and ts_ms <= ?${where}
+      order by ts_ms desc limit ?`,
     from,
     to,
-    ...(scope ? [scope] : []),
+    ...params,
+    limit,
   );
-  return c.json({ rows });
+  return c.json({ rows, limit });
 });
 
 serve({ fetch: app.fetch, port: Number(process.env.PORT) || 8787 }, (info) => {

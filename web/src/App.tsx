@@ -4,13 +4,16 @@ import {
   colorOf,
   fmt,
   pct,
+  type Filters,
   type Group,
   type Meta,
   type Mode,
   type Overview,
+  type RequestRow,
   type SeriesData,
 } from "./api";
 import { Chart } from "./Chart";
+import { Requests } from "./Requests";
 
 const PRESETS = [
   { id: "24h", label: "24h", ms: 24 * 3600e3 },
@@ -33,9 +36,13 @@ export default function App() {
   const [scope, setScope] = useState<string>("all");
   const [group, setGroup] = useState<Group>("client");
   const [mode, setMode] = useState<Mode>("count");
+  const [filters, setFilters] = useState<Filters>({});
+  const [requests, setRequests] = useState<RequestRow[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const base = useRef<{ from: number; to: number; preset: Preset } | null>(null);
+
+  const filterKey = JSON.stringify(filters);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -47,8 +54,8 @@ export default function App() {
     const ac = new AbortController();
     setBusy(true);
     Promise.all([
-      api.overview(range.from, range.to, scope, ac.signal),
-      api.series(range.from, range.to, group, scope, ac.signal),
+      api.overview(range.from, range.to, scope, filters, ac.signal),
+      api.series(range.from, range.to, group, scope, filters, ac.signal),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -58,7 +65,31 @@ export default function App() {
       })
       .catch((e) => e.name !== "AbortError" && (setError(String(e)), setBusy(false)));
     return () => ac.abort();
-  }, [range, group, scope]);
+    // filters is serialised: the object identity changes on every edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range, group, scope, filterKey]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    api
+      .requests(range.from, range.to, scope, filters, 50, ac.signal)
+      .then((r) => setRequests(r.rows))
+      .catch(() => {});
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range, scope, filterKey]);
+
+  const toggleFilter = (dim: string, value: string) =>
+    setFilters((prev) => {
+      const next: Filters = { ...prev };
+      const values = new Set(next[dim] ?? []);
+      values.has(value) ? values.delete(value) : values.add(value);
+      if (values.size === 0) delete next[dim];
+      else next[dim] = [...values];
+      return next;
+    });
+
+  const clearFilters = () => setFilters({});
 
   const apply = (id: (typeof PRESETS)[number]["id"]) => {
     const p = PRESETS.find((x) => x.id === id)!;
@@ -199,9 +230,25 @@ export default function App() {
             </select>
           </label>
           <span className="text-faint">·</span>
-          <span>client: any</span>
-          <span className="text-faint">·</span>
-          <span>path: all</span>
+          {Object.entries(filters).flatMap(([dim, values]) =>
+            values.map((v) => (
+              <button
+                key={`${dim}:${v}`}
+                onClick={() => toggleFilter(dim, v)}
+                title="remove filter"
+                className="flex items-center gap-1 rounded bg-accent/15 px-1.5 py-0.5 text-accent hover:bg-accent/25"
+              >
+                {dim}={v === "??" ? "unknown" : v}
+                <span className="text-accent/70">×</span>
+              </button>
+            )),
+          )}
+          {Object.keys(filters).length === 0 && <span className="text-faint">no filters</span>}
+          {Object.keys(filters).length > 0 && (
+            <button onClick={clearFilters} className="text-faint hover:text-fg">
+              clear
+            </button>
+          )}
           <span className="text-faint">·</span>
           <span>{windowLabel}</span>
           <span className="text-faint">·</span>
@@ -292,12 +339,23 @@ export default function App() {
           } ${busy && overview ? "opacity-50" : ""}`}
         >
           {panels.map((p) => (
-            <Panel key={p.key} title={p.title} rows={p.rows} total={total} />
+            <Panel
+              key={p.key}
+              dim={p.key}
+              title={p.title}
+              rows={p.rows}
+              total={total}
+              filters={filters}
+              onToggle={toggleFilter}
+            />
           ))}
           <Panel
+            dim="country"
             title="country"
             rows={overview?.country ?? []}
             total={total}
+            filters={filters}
+            onToggle={toggleFilter}
             empty={overview && !overview.hasGeo ? "no GeoIP database" : undefined}
             note={
               overview && !overview.hasGeo
@@ -308,8 +366,19 @@ export default function App() {
         </div>
 
         <div className="mt-4">
-          <Panel title="path" rows={overview?.paths ?? []} total={total} limit={24} wide />
+          <Panel
+            dim="path"
+            title="path"
+            rows={overview?.paths ?? []}
+            total={total}
+            limit={24}
+            filters={filters}
+            onToggle={toggleFilter}
+            wide
+          />
         </div>
+
+        <Requests rows={requests} total={total} />
 
         <footer className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 font-mono text-[12px] text-faint">
           <span>
@@ -335,6 +404,7 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 
 function Panel({
+  dim,
   title,
   rows,
   total,
@@ -342,7 +412,10 @@ function Panel({
   note,
   limit = 10,
   wide,
+  filters,
+  onToggle,
 }: {
+  dim?: string;
   title: string;
   rows: { key: string; count: number }[];
   total: number;
@@ -350,6 +423,8 @@ function Panel({
   note?: string;
   limit?: number;
   wide?: boolean;
+  filters?: Filters;
+  onToggle?: (dim: string, value: string) => void;
 }) {
   const shown = rows.slice(0, limit);
   const max = shown[0]?.count ?? 1;
@@ -363,23 +438,35 @@ function Panel({
         {shown.length === 0 && (
           <p className="py-6 text-center font-mono text-[12px] text-faint">{empty ?? "no data"}</p>
         )}
-        {shown.map((r) => (
-          <div key={r.key} className="group relative flex items-center gap-2 py-[3px]">
-            <div
-              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
-              style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-            />
-            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
-              {r.key === "??" ? "unknown" : r.key}
-            </span>
-            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
-              {fmt(r.count)}
-            </span>
-            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
-              {pct(r.count, total)}
-            </span>
-          </div>
-        ))}
+        {shown.map((r) => {
+          const active = dim ? filters?.[dim]?.includes(r.key) : false;
+          return (
+            <button
+              key={r.key}
+              onClick={() => dim && onToggle?.(dim, r.key)}
+              title={dim ? `filter ${dim}=${r.key}` : undefined}
+              className={`group relative flex w-full items-center gap-2 py-[3px] text-left ${
+                active ? "text-accent" : ""
+              }`}
+            >
+              <div
+                className={`absolute inset-y-[3px] left-0 rounded-sm ${
+                  active ? "bg-accent/20" : "bg-line/60"
+                }`}
+                style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+              />
+              <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
+                {r.key === "??" ? "unknown" : r.key}
+              </span>
+              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+                {fmt(r.count)}
+              </span>
+              <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+                {pct(r.count, total)}
+              </span>
+            </button>
+          );
+        })}
       </div>
       {note && (
         <div className="border-t border-line px-3 py-1.5 font-mono text-[12px] text-faint">{note}</div>
