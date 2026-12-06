@@ -47,16 +47,19 @@ CREATE TABLE IF NOT EXISTS event (
   client_type   TEXT    NOT NULL
                         CHECK (client_type IN ('human', 'bot', 'unknown')),
   client_reason TEXT    NOT NULL,          -- e.g. 'ua:googlebot', 'no-ua'
-  visitor       TEXT,                      -- sha256(day_salt||ip||ua), 16 hex
+  visitor       TEXT,                      -- HMAC(key, day ∥ ip ∥ ua), 16 hex
 
-  -- provenance: which line produced this row
+  -- provenance: which physical file and byte offset produced this row
   log_file      TEXT    NOT NULL,          -- basename, e.g. 'unrom.log'
+  log_ino       INTEGER NOT NULL,          -- inode of the source file
   log_offset    INTEGER NOT NULL           -- byte offset of the line start
 );
 
--- Idempotency: ingest can be re-run and cannot insert the same line twice.
+-- Idempotency uses the physical file, not its name: the same bytes keep the
+-- same address after Caddy renames a live file into a rotated one, so a line
+-- cannot be counted twice, and a rebuild cannot change the count.
 CREATE UNIQUE INDEX IF NOT EXISTS event_provenance
-  ON event (log_file, log_offset);
+  ON event (service, log_ino, log_offset);
 
 CREATE INDEX IF NOT EXISTS event_ts           ON event (ts_ms);
 CREATE INDEX IF NOT EXISTS event_service_ts   ON event (service, ts_ms);
@@ -78,16 +81,6 @@ CREATE TABLE IF NOT EXISTS service (
 );
 
 -- ---------------------------------------------------------------------------
--- Daily salt for the visitor hash. One row per UTC day, generated once.
--- Losing a day's salt only means that day's visitor count cannot be
--- recomputed; already-stored `visitor` values stay valid.
--- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS day_salt (
-  day  TEXT PRIMARY KEY,                   -- 'YYYY-MM-DD', UTC
-  salt BLOB NOT NULL
-);
-
--- ---------------------------------------------------------------------------
 -- Client classifier, versioned by row. `client_reason` on each event points
 -- back at `reason`, so a stored verdict stays explainable after the rules
 -- change. Disabled rules remain for history.
@@ -105,13 +98,14 @@ CREATE TABLE IF NOT EXISTS client_rule (
 );
 
 -- ---------------------------------------------------------------------------
--- Ingest bookkeeping: how far each file has been read, and which log lines
--- have already been consumed. `log_offset` is the resume point.
+-- Ingest bookkeeping, keyed by physical file so a live file and the archive it
+-- becomes share one cursor. `log_offset` is the resume point in the
+-- uncompressed stream.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ingest_cursor (
-  log_file     TEXT PRIMARY KEY,
+  log_id       TEXT PRIMARY KEY,           -- '<service>#<inode>'
+  log_file     TEXT NOT NULL,              -- last name seen for it
   log_offset   INTEGER NOT NULL DEFAULT 0,
-  inode        INTEGER,                    -- detect rotation/replacement
   updated_at   INTEGER NOT NULL
 );
 
@@ -123,4 +117,4 @@ CREATE TABLE IF NOT EXISTS meta (
   value TEXT NOT NULL
 );
 
-INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', '1');
+INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', '2');

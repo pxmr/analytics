@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"compress/gzip"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -17,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -55,14 +57,16 @@ var serviceRE = regexp.MustCompile(`^(.+?)(?:-\d{4}-\d{2}-\d{2}T.*-time)?\.log$`
 var tlsNames = map[int]string{769: "TLS1.0", 770: "TLS1.1", 771: "TLS1.2", 772: "TLS1.3"}
 
 type ingester struct {
-	db    *sql.DB
-	salts map[string][]byte
+	db  *sql.DB
+	key []byte
 }
 
 func runIngest(args []string) error {
 	fs := flag.NewFlagSet("ingest", flag.ContinueOnError)
-	src := fs.String("src", "data/raw", "directory holding <file>.log or <file>.log.gz")
+	src := fs.String("src", "data/raw", "directory holding archived <file>.log.gz")
+	live := fs.String("live", "data/logs", "directory holding the live <service>.log files")
 	dbPath := fs.String("db", "data/analytics.db", "SQLite database to build")
+	keyPath := fs.String("key", "data/visitor.key", "visitor hash key (created if absent)")
 	fresh := fs.Bool("fresh", false, "delete the database first")
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -79,6 +83,17 @@ func runIngest(args []string) error {
 		return err
 	}
 
+	unlock, err := lockFile(*dbPath + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	key, err := loadKey(*keyPath)
+	if err != nil {
+		return err
+	}
+
 	db, err := sql.Open("sqlite", *dbPath)
 	if err != nil {
 		return err
@@ -89,32 +104,47 @@ func runIngest(args []string) error {
 	if err := applySchema(db); err != nil {
 		return err
 	}
+	if err := checkSchemaVersion(db); err != nil {
+		return err
+	}
 
-	g := &ingester{db: db, salts: map[string][]byte{}}
+	g := &ingester{db: db, key: key}
 
-	entries, err := os.ReadDir(*src)
+	archives, err := list(*src, ".log.gz")
 	if err != nil {
 		return err
 	}
-	var names []string
-	for _, e := range entries {
-		n := e.Name()
-		if !e.IsDir() && (strings.HasSuffix(n, ".log") || strings.HasSuffix(n, ".log.gz")) {
-			names = append(names, n)
+	// The live file is read directly, never snapshotted: it is still growing,
+	// and freezing it into an "immutable" archive would lose the rest of it.
+	// Its bytes are identified by inode, the same identity the rotated file
+	// keeps after Caddy renames it.
+	liveFiles, err := list(*live, ".log")
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return err
+		}
+		liveFiles = nil
+	}
+	// Rotated files also end in .log; only the file Caddy is still writing to
+	// is live. The rest are already covered by the archive.
+	liveOnly := liveFiles[:0]
+	for _, s := range liveFiles {
+		if !strings.HasSuffix(s.name, "-time.log") {
+			liveOnly = append(liveOnly, s)
 		}
 	}
-	sort.Strings(names)
+	liveFiles = liveOnly
 
 	stats := ingestStats{}
 	start := time.Now()
 
-	for i, name := range names {
-		inserted, err := g.ingestFile(filepath.Join(*src, name), name, &stats)
+	for _, s := range append(archives, liveFiles...) {
+		inserted, err := g.ingestFile(s, &stats)
 		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return fmt.Errorf("%s: %w", s.path, err)
 		}
 		if inserted >= 0 {
-			fmt.Fprintf(os.Stderr, "[%d/%d] %s: +%d\n", i+1, len(names), name, inserted)
+			fmt.Fprintf(os.Stderr, "%s: +%d\n", s.name, inserted)
 		}
 	}
 
@@ -134,50 +164,77 @@ func runIngest(args []string) error {
 	return nil
 }
 
+type source struct {
+	path      string
+	name      string
+	immutable bool
+}
+
+func list(dir, suffix string) ([]source, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []source
+	for _, e := range entries {
+		n := e.Name()
+		if !e.IsDir() && strings.HasSuffix(n, suffix) {
+			out = append(out, source{
+				path:      filepath.Join(dir, n),
+				name:      n,
+				immutable: suffix == ".log.gz",
+			})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	return out, nil
+}
+
 // ingestFile inserts one file and returns the number of new rows. A negative
 // value means the immutable archive had already been ingested.
-func (g *ingester) ingestFile(path, filename string, stats *ingestStats) (int, error) {
-	source := strings.TrimSuffix(filename, ".gz")
-	immutable := strings.HasSuffix(filename, ".gz")
-
-	fi, err := os.Stat(path)
-	if err != nil {
-		return 0, err
-	}
-	inode := inodeOf(fi)
-
-	var startOffset int64
-	var cursorInode uint64
-	err = g.db.QueryRow(
-		"SELECT log_offset, inode FROM ingest_cursor WHERE log_file = ?", source,
-	).Scan(&startOffset, &cursorInode)
-	switch {
-	case err == nil && cursorInode == inode && immutable:
-		stats.skippedFiles++
-		return -1, nil
-	case err == nil && cursorInode == inode:
-		// live file: resume from the cursor
-	case err != nil && err != sql.ErrNoRows:
-		return 0, err
-	default:
-		startOffset = 0
-	}
-
-	f, err := os.Open(path)
+func (g *ingester) ingestFile(s source, stats *ingestStats) (int, error) {
+	f, err := os.Open(s.path)
 	if err != nil {
 		return 0, err
 	}
 	defer f.Close()
 
 	var r io.Reader = f
-	if immutable {
+	var ino uint64
+	if s.immutable {
 		gz, err := gzip.NewReader(f)
 		if err != nil {
 			return 0, err
 		}
 		defer gz.Close()
 		r = gz
-	} else if startOffset > 0 {
+		ino = inodeFromComment(gz.Header.Comment)
+	}
+	if ino == 0 {
+		fi, err := f.Stat()
+		if err != nil {
+			return 0, err
+		}
+		ino = inodeOf(fi)
+	}
+
+	service := serviceOf(s.name)
+	logID := fmt.Sprintf("%s#%d", service, ino)
+
+	var startOffset int64
+	err = g.db.QueryRow(
+		"SELECT log_offset FROM ingest_cursor WHERE log_id = ?", logID,
+	).Scan(&startOffset)
+	switch {
+	case err == nil && s.immutable:
+		stats.skippedFiles++
+		return -1, nil
+	case err != nil && err != sql.ErrNoRows:
+		return 0, err
+	case err == sql.ErrNoRows:
+		startOffset = 0
+	}
+	if !s.immutable && startOffset > 0 {
 		if _, err := f.Seek(startOffset, io.SeekStart); err != nil {
 			return 0, err
 		}
@@ -188,27 +245,21 @@ func (g *ingester) ingestFile(path, filename string, stats *ingestStats) (int, e
 		return 0, err
 	}
 	committed := false
-	newSalts := []string{}
 	defer func() {
 		if !committed {
 			tx.Rollback()
-			// Salts written in a rolled-back transaction must not stay cached.
-			for _, day := range newSalts {
-				delete(g.salts, day)
-			}
 		}
 	}()
 
 	stmt, err := tx.Prepare(`INSERT OR IGNORE INTO event (
 		ts_ms, service, host, method, path, status, duration_ms, bytes, proto, tls_version,
 		client_ip, user_agent, referer, country, asn, as_org, platform, browser,
-		client_type, client_reason, visitor, log_file, log_offset
-	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		client_type, client_reason, visitor, log_file, log_ino, log_offset
+	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return 0, err
 	}
 
-	service := serviceOf(source)
 	inserted := 0
 	offset := startOffset
 
@@ -224,12 +275,7 @@ func (g *ingester) ingestFile(path, filename string, stats *ingestStats) (int, e
 				if err := json.Unmarshal([]byte(line), &rec); err != nil || rec.TS == 0 {
 					stats.bad++
 				} else {
-					row, err := g.row(tx, &rec, service, source, lineOffset, &newSalts)
-					if err != nil {
-						stmt.Close()
-						return 0, err
-					}
-					res, err := stmt.Exec(row...)
+					res, err := stmt.Exec(g.row(&rec, service, s.name, ino, lineOffset)...)
 					if err != nil {
 						stmt.Close()
 						return 0, err
@@ -253,10 +299,10 @@ func (g *ingester) ingestFile(path, filename string, stats *ingestStats) (int, e
 		return 0, err
 	}
 	if _, err := tx.Exec(
-		`INSERT INTO ingest_cursor (log_file, log_offset, inode, updated_at) VALUES (?,?,?,?)
-		 ON CONFLICT(log_file) DO UPDATE SET
-		   log_offset=excluded.log_offset, inode=excluded.inode, updated_at=excluded.updated_at`,
-		source, offset, inode, time.Now().Unix(),
+		`INSERT INTO ingest_cursor (log_id, log_file, log_offset, updated_at) VALUES (?,?,?,?)
+		 ON CONFLICT(log_id) DO UPDATE SET
+		   log_file=excluded.log_file, log_offset=excluded.log_offset, updated_at=excluded.updated_at`,
+		logID, s.name, offset, time.Now().Unix(),
 	); err != nil {
 		return 0, err
 	}
@@ -270,7 +316,7 @@ func (g *ingester) ingestFile(path, filename string, stats *ingestStats) (int, e
 	return inserted, nil
 }
 
-func (g *ingester) row(tx *sql.Tx, rec *logLine, service, source string, lineOffset int64, newSalts *[]string) ([]any, error) {
+func (g *ingester) row(rec *logLine, service, name string, ino uint64, lineOffset int64) []any {
 	tsMS := int64(math.Round(rec.TS * 1000))
 	ua := header(rec.Request.Headers, "user-agent")
 	ip := rec.Request.ClientIP
@@ -301,46 +347,26 @@ func (g *ingester) row(tx *sql.Tx, rec *logLine, service, source string, lineOff
 		tlsArg = name
 	}
 
-	visitor, err := g.visitor(tx, tsMS, ip, ua, newSalts)
-	if err != nil {
-		return nil, err
-	}
-
 	return []any{
 		tsMS, service, rec.Request.Host, strings.ToUpper(rec.Request.Method),
 		path, rec.Status, rec.Duration * 1000, bytesArg, rec.Request.Proto, tlsArg,
 		ip, ua, refererArg, nil, nil, nil, platformOf(ua), nil,
-		clientType, reason, visitor, source, lineOffset,
-	}, nil
+		clientType, reason, g.visitor(tsMS, ip, ua), name, ino, lineOffset,
+	}
 }
 
-func (g *ingester) visitor(tx *sql.Tx, tsMS int64, ip, ua string, newSalts *[]string) (string, error) {
+// visitor is a keyed hash of the day and the client. The key lives outside the
+// database, so a rebuild produces the same identifiers and a lost key is the
+// only way to lose the ability to extend a day consistently.
+func (g *ingester) visitor(tsMS int64, ip, ua string) string {
 	day := time.UnixMilli(tsMS).UTC().Format("2006-01-02")
-	salt, ok := g.salts[day]
-	if !ok {
-		err := tx.QueryRow("SELECT salt FROM day_salt WHERE day = ?", day).Scan(&salt)
-		if err == sql.ErrNoRows {
-			salt = make([]byte, 16)
-			if _, err := rand.Read(salt); err != nil {
-				return "", err
-			}
-			if _, err := tx.Exec(
-				"INSERT OR IGNORE INTO day_salt (day, salt) VALUES (?, ?)", day, salt,
-			); err != nil {
-				return "", err
-			}
-			*newSalts = append(*newSalts, day)
-		} else if err != nil {
-			return "", err
-		}
-		g.salts[day] = salt
-	}
-
-	sum := sha256.New()
-	sum.Write(salt)
-	sum.Write([]byte(ip))
-	sum.Write([]byte(ua))
-	return hex.EncodeToString(sum.Sum(nil))[:16], nil
+	mac := hmac.New(sha256.New, g.key)
+	mac.Write([]byte(day))
+	mac.Write([]byte{0})
+	mac.Write([]byte(ip))
+	mac.Write([]byte{0})
+	mac.Write([]byte(ua))
+	return hex.EncodeToString(mac.Sum(nil))[:16]
 }
 
 func (g *ingester) seedServices() error {
@@ -350,6 +376,51 @@ func (g *ingester) seedServices() error {
 		ON CONFLICT(name) DO UPDATE SET
 		  first_seen_ms=excluded.first_seen_ms, last_seen_ms=excluded.last_seen_ms`)
 	return err
+}
+
+// The projection is disposable, so a schema change means "rebuild", not
+// "migrate". Fail loudly instead of writing rows into an old shape.
+const schemaVersion = "2"
+
+func checkSchemaVersion(db *sql.DB) error {
+	var version string
+	if err := db.QueryRow("SELECT value FROM meta WHERE key = 'schema_version'").Scan(&version); err != nil {
+		return err
+	}
+	if version != schemaVersion {
+		return fmt.Errorf(
+			"database has schema %s, this build writes %s: re-run with --fresh", version, schemaVersion,
+		)
+	}
+	return nil
+}
+
+func loadKey(path string) ([]byte, error) {
+	if b, err := os.ReadFile(path); err == nil {
+		if len(b) < 32 {
+			return nil, fmt.Errorf("%s is too short, refusing to use it", path)
+		}
+		return b[:32], nil
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, key, 0o600); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return nil, err
+	}
+	fmt.Fprintf(os.Stderr, "created %s\n", path)
+	return key, nil
 }
 
 func applySchema(db *sql.DB) error {
@@ -412,4 +483,15 @@ func inodeOf(fi os.FileInfo) uint64 {
 		return st.Ino
 	}
 	return 0
+}
+
+func inodeFromComment(comment string) uint64 {
+	if !strings.HasPrefix(comment, "inode=") {
+		return 0
+	}
+	n, err := strconv.ParseUint(strings.TrimPrefix(comment, "inode="), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
 }

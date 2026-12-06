@@ -64,7 +64,7 @@ if a CDN is ever put in front — otherwise every country becomes the CDN's.
 | `browser`       | `user_agent`                | coarse family; left null until the parser is chosen          |
 | `client_type`   | `user_agent`, `client_ip`   | `human` / `bot` / `unknown`, from the versioned rule list    |
 | `client_reason` | the matching rule           | short tag, e.g. `ua:googlebot`, `ua:headless`, `no-ua`       |
-| `visitor`       | `client_ip` + `user_agent`  | `sha256(day_salt ∥ ip ∥ ua)`, first 16 hex; rotates daily    |
+| `visitor`       | `client_ip` + `user_agent`  | `HMAC-SHA256(key, day ∥ ip ∥ ua)`, first 16 hex; key outside the DB |
 
 `client_type` is a view-time derivation stored on the row so the request can be
 audited later. A rule change is a filter change, not a migration: the raw log
@@ -72,10 +72,15 @@ line is still there to re-derive from.
 
 ## Provenance
 
-Every row keeps `log_file` and `log_offset` (byte offset of the line start).
-That makes ingest idempotent — `(log_file, log_offset)` is unique, so a re-run
-inserts nothing — and it makes any number traceable: given a count on screen,
-you can open the exact line behind it.
+Every row keeps `log_file` (for humans), `log_ino` (the source file's inode)
+and `log_offset` (byte offset of the line start). The unique index is
+`(service, log_ino, log_offset)`, so identity survives rotation: when Caddy
+renames the live file into `<name>-…-time.log`, the inode does not change and
+the same line keeps the same address. A re-run inserts nothing, and any number
+on screen can be traced to one line.
+
+Archives carry the source inode in the gzip comment, because the compressed
+copy has its own inode.
 
 ## Not derivable
 

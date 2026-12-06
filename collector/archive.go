@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -20,17 +21,26 @@ func runArchive(args []string) error {
 		return err
 	}
 
-	entries, err := os.ReadDir(*src)
+	if err := os.MkdirAll(*dst, 0o755); err != nil {
+		return err
+	}
+	unlock, err := lockFile(filepath.Join(*dst, ".archive.lock"))
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(*dst, 0o755); err != nil {
+	defer unlock()
+
+	entries, err := os.ReadDir(*src)
+	if err != nil {
 		return err
 	}
 
 	var names []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".log") {
+		// Only rotated files. The live <service>.log is still being appended
+		// to; snapshotting it here would freeze a partial file forever, so
+		// ingest reads it directly instead.
+		if !e.IsDir() && strings.HasSuffix(e.Name(), "-time.log") {
 			names = append(names, e.Name())
 		}
 	}
@@ -60,6 +70,11 @@ func archiveFile(src, dst string) (bool, error) {
 		return false, nil
 	}
 
+	fi, err := os.Stat(src)
+	if err != nil {
+		return false, err
+	}
+
 	in, err := os.Open(src)
 	if err != nil {
 		return false, err
@@ -79,11 +94,14 @@ func archiveFile(src, dst string) (bool, error) {
 	}()
 
 	// No filename and zero mtime: the same input always yields the same bytes.
+	// The comment carries the source inode, which is how a rotated file is
+	// recognised as the same physical file the live tail was reading.
 	gz, err := gzip.NewWriterLevel(tmp, gzip.BestCompression)
 	if err != nil {
 		return false, err
 	}
 	gz.Name = ""
+	gz.Comment = "inode=" + strconv.FormatUint(inodeOf(fi), 10)
 	gz.ModTime = time.Time{}
 	gz.OS = 255
 

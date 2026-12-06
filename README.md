@@ -51,7 +51,9 @@ Three layers, and only one of them is truth:
 
 **Tier 0 is the reference.** `collector archive` copies each rotated log file
 through gzip without parsing, filtering, reordering or merging, then leaves the
-original alone. At this host's volume that is ~50 MB for 25 days, ~750 MB/year.
+original alone. The live file is never archived — it is still growing, so ingest
+reads it directly. At this host's volume that is ~50 MB for 25 days,
+~750 MB/year.
 
 **Tier 1 is a projection of tier 0** and may be thrown away at any time. Every
 row keeps `(log_file, log_offset)`, so a number on screen can be traced to one

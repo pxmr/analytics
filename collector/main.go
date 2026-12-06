@@ -42,10 +42,13 @@ func usage() {
 
 usage:
   collector archive [--src data/logs] [--dst data/raw]
-      Copy rotated logs verbatim through gzip. Never rewrites an archive.
+      Copy rotated files (*-time.log) verbatim through gzip. Never rewrites an
+      archive, and never touches the live file Caddy is still appending to.
 
-  collector ingest [--src data/raw] [--db data/analytics.db] [--fresh]
-      Build the queryable projection from the archive. Idempotent.
+  collector ingest [--src data/raw] [--live data/logs] [--db data/analytics.db]
+                   [--key data/visitor.key] [--fresh]
+      Build the queryable projection from the archive plus the live files.
+      Idempotent; rotating a live file into an archive cannot double-count it.
 
 Both stages are safe to re-run. Run from the repository root.
 `)

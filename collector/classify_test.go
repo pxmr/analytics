@@ -89,3 +89,41 @@ func TestServiceOf(t *testing.T) {
 		}
 	}
 }
+
+func TestInodeFromComment(t *testing.T) {
+	tests := map[string]uint64{
+		"inode=42":       42,
+		"inode=":         0,
+		"":               0,
+		"nonsense":       0,
+		"inode=notanint": 0,
+	}
+	for comment, want := range tests {
+		if got := inodeFromComment(comment); got != want {
+			t.Errorf("inodeFromComment(%q) = %d, want %d", comment, got, want)
+		}
+	}
+}
+
+func TestVisitorIsKeyedAndStable(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	g := &ingester{key: key}
+	ts := int64(1796505800708)
+
+	a := g.visitor(ts, "203.0.113.7", "Mozilla/5.0")
+	if b := g.visitor(ts, "203.0.113.7", "Mozilla/5.0"); a != b {
+		t.Fatalf("same key and input produced different visitors: %q vs %q", a, b)
+	}
+	if c := g.visitor(ts, "203.0.113.8", "Mozilla/5.0"); c == a {
+		t.Fatal("different clients hashed to the same visitor")
+	}
+	if d := g.visitor(ts+86400e3, "203.0.113.7", "Mozilla/5.0"); d == a {
+		t.Fatal("the same client hashed identically on two days")
+	}
+	if e := (&ingester{key: key}).visitor(ts, "203.0.113.7", "Mozilla/5.0"); e != a {
+		t.Fatal("the same key did not reproduce the identifier")
+	}
+	if f := (&ingester{key: []byte("ffffffffffffffffffffffffffffffff")}).visitor(ts, "203.0.113.7", "Mozilla/5.0"); f == a {
+		t.Fatal("a different key produced the same identifier")
+	}
+}
