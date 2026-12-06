@@ -7,8 +7,8 @@
     "dev:server": "npm run dev --workspace=server",
     "dev:web": "npm run dev --workspace=web",
     "build": "npm run build --workspace=web",
-    "archive": "python3 tools/archive.py",
-    "ingest": "python3 tools/ingest.py"
+    "archive": "python3 collector/archive.py",
+    "ingest": "python3 collector/ingest.py"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
