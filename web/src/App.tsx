@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, COLORS, fmt, pct, type Meta, type Overview, type SeriesData } from "./api";
+import { api, colorOf, fmt, pct, type Group, type Meta, type Overview, type SeriesData } from "./api";
 import { Chart } from "./Chart";
+import type { Mode } from "./stack";
 
 const PRESETS = [
   { id: "24h", label: "24h", ms: 24 * 3600e3 },
@@ -20,6 +21,8 @@ export default function App() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [series, setSeries] = useState<SeriesData | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [group, setGroup] = useState<Group>("service");
+  const [mode, setMode] = useState<Mode>("count");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const base = useRef<{ from: number; to: number; preset: Preset } | null>(null);
@@ -35,7 +38,7 @@ export default function App() {
     setBusy(true);
     Promise.all([
       api.overview(range.from, range.to, ac.signal),
-      api.series(range.from, range.to, ac.signal),
+      api.series(range.from, range.to, group, ac.signal),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -45,7 +48,7 @@ export default function App() {
       })
       .catch((e) => e.name !== "AbortError" && (setError(String(e)), setBusy(false)));
     return () => ac.abort();
-  }, [range]);
+  }, [range, group]);
 
   const apply = (id: (typeof PRESETS)[number]["id"]) => {
     const p = PRESETS.find((x) => x.id === id)!;
@@ -83,6 +86,13 @@ export default function App() {
     if (preset !== "custom") return preset;
     return `${day(range.from)} → ${day(range.to)}`;
   }, [preset, range]);
+
+  // The panel for the dimension already drawn as the chart would repeat it.
+  const panels = [
+    { key: "platform" as Group, title: "platform", rows: overview?.platform ?? [] },
+    { key: "client" as Group, title: "client type", rows: overview?.client ?? [] },
+    { key: "status" as Group, title: "status", rows: overview?.status ?? [] },
+  ].filter((p) => p.key !== group);
 
   return (
     <div className="min-h-full">
@@ -136,14 +146,49 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1440px] px-5 pb-16">
-        {/* the query on screen, stated verbatim */}
-        <div className="overflow-x-auto border-b border-line py-2 font-mono text-[12px] text-muted">
-          <span className="text-faint">query </span>
-          count(requests) <span className="text-faint">·</span> by service{" "}
-          <span className="text-faint">·</span> client: any{" "}
-          <span className="text-faint">·</span> path: all{" "}
-          <span className="text-faint">·</span> {windowLabel}{" "}
-          <span className="text-faint">·</span> {overview?.interval ?? "…"} buckets
+        {/* the query on screen, stated verbatim — and editable */}
+        <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
+          <span className="text-faint">query</span>
+          <span>{mode === "share" ? "share" : "count"}(requests)</span>
+          <span className="text-faint">·</span>
+          <label className="flex items-center gap-1">
+            <span className="text-faint">by</span>
+            <select
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value as Group);
+                setHidden(new Set());
+              }}
+              className="cursor-pointer appearance-none rounded bg-panel-2 px-1.5 py-0.5 text-fg outline-none hover:bg-line-2"
+            >
+              <option value="service">service</option>
+              <option value="platform">platform</option>
+              <option value="client">client type</option>
+              <option value="status">status</option>
+            </select>
+          </label>
+          <span className="text-faint">·</span>
+          <div className="flex rounded bg-panel-2 p-0.5">
+            {(["count", "share"] as Mode[]).map((m) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`rounded px-1.5 py-0.5 transition-colors ${
+                  mode === m ? "bg-line-2 text-fg" : "text-muted hover:text-fg"
+                }`}
+              >
+                {m === "share" ? "share %" : "count"}
+              </button>
+            ))}
+          </div>
+          <span className="text-faint">·</span>
+          <span>client: any</span>
+          <span className="text-faint">·</span>
+          <span>path: all</span>
+          <span className="text-faint">·</span>
+          <span>{windowLabel}</span>
+          <span className="text-faint">·</span>
+          <span>{overview?.interval ?? "…"} buckets</span>
           {busy && <span className="ml-2 text-accent">computing…</span>}
         </div>
 
@@ -167,44 +212,50 @@ export default function App() {
 
         {/* legend */}
         <div className="flex flex-wrap items-center gap-1.5 py-3">
-          {series?.series.map((s, i) => {
-            const off = hidden.has(s.name);
-            return (
-              <button
-                key={s.name}
-                onClick={() => toggle(s.name)}
-                className={`group flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
-                  off
-                    ? "border-line text-faint"
-                    : "border-line-2 bg-panel-2 text-fg hover:border-line-2"
-                }`}
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ background: off ? "#3a3a42" : COLORS[i % COLORS.length] }}
-                />
-                {s.name}
-                <span className="text-faint">{fmt(s.total)}</span>
-              </button>
-            );
-          })}
+          {series?.series
+            .map((s, i) => ({ s, i }))
+            .filter(({ s }) => s.total > 0)
+            .map(({ s, i }) => {
+              const off = hidden.has(s.name);
+              return (
+                <button
+                  key={s.name}
+                  onClick={() => toggle(s.name)}
+                  className={`group flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
+                    off
+                      ? "border-line text-faint"
+                      : "border-line-2 bg-panel-2 text-fg hover:border-line-2"
+                  }`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: off ? "#3a3a42" : colorOf(s.name, i) }}
+                  />
+                  {s.name}
+                  <span className="text-faint">{fmt(s.total)}</span>
+                </button>
+              );
+            })}
+          {hidden.size > 0 && (
+            <span className="font-mono text-[12px] text-accent">chart only</span>
+          )}
           <span className="ml-auto font-mono text-[12px] text-faint">
             drag to zoom · double-click to reset
           </span>
         </div>
 
         <section className="rounded border border-line bg-panel px-2 pt-2 pb-1">
-          <Chart data={series} hidden={hidden} onZoom={zoom} onReset={reset} />
+          <Chart data={series} hidden={hidden} mode={mode} onZoom={zoom} onReset={reset} />
         </section>
 
         <div
-          className={`mt-4 grid gap-4 transition-opacity duration-150 md:grid-cols-2 xl:grid-cols-4 ${
-            busy && overview ? "opacity-50" : ""
-          }`}
+          className={`mt-4 grid gap-4 transition-opacity duration-150 md:grid-cols-2 ${
+            panels.length === 3 ? "xl:grid-cols-4" : "xl:grid-cols-3"
+          } ${busy && overview ? "opacity-50" : ""}`}
         >
-          <Panel title="platform" rows={overview?.platform ?? []} total={total} />
-          <Panel title="client type" rows={overview?.client ?? []} total={total} />
-          <Panel title="status" rows={overview?.status ?? []} total={total} />
+          {panels.map((p) => (
+            <Panel key={p.key} title={p.title} rows={p.rows} total={total} />
+          ))}
           <Panel
             title="country"
             rows={overview?.country ?? []}

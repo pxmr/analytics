@@ -50,16 +50,20 @@ safe: `(log_file, log_offset)` is unique, so a line cannot be counted twice.
 
 ## The screen
 
-- Timeline: request count per service, one series per service, stacked or
-  separate, with the interval chosen by the window (minute → hour → day).
-- Below the timeline, for the same visible window: country, platform, path,
-  status, client type. Every list shows its total and its "other" bucket.
+- One stacked chart, split by a dimension chosen in the query line: `service`,
+  `platform`, `client type` or `status`. Same data, different group-by.
+- Two measures: `count` (absolute, stacks to the window total) and `share %`
+  (each bucket normalised to 100, so composition reads directly).
+- Below the chart, for the same visible window: the other dimensions, status and
+  path. The panel for the dimension already drawn is omitted, not duplicated.
 - The chart is the filter. Zoom or brush a range and every panel re-scopes to
   it. Every applied filter is a visible chip; removing it is one click.
-- A readable line always states the query on screen, e.g.
-  `count(requests) · by service · client=any · all paths · 7d · 1h`.
-- Click a row → the individual requests behind that count, down to the IP, UA
-  and the log line.
+- A readable line always states the query on screen, and the group and measure
+  are editable right there, e.g.
+  `count(requests) · by service · count · 7d · 1h`.
+- Legend chips hide a band in the chart only (marked "chart only" while active);
+  they are not a filter. Click a row → the individual requests behind that
+  count is the next thing to build.
 
 ## Scale (measured 2026-12-06)
 

@@ -17,11 +17,14 @@ export type Overview = {
 export type SeriesData = {
   from: number;
   to: number;
+  group: Group;
   interval: string;
   step: number;
   x: number[];
   series: { name: string; total: number; values: number[] }[];
 };
+
+export type Group = "service" | "platform" | "client" | "status";
 
 export type Meta = {
   services: { name: string; first_seen_ms: number; last_seen_ms: number }[];
@@ -41,8 +44,8 @@ export const api = {
   meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
   overview: (from: number, to: number, signal?: AbortSignal) =>
     get<Overview>(`/api/overview?${qs(from, to)}`, signal),
-  series: (from: number, to: number, signal?: AbortSignal) =>
-    get<SeriesData>(`/api/series?${qs(from, to)}`, signal),
+  series: (from: number, to: number, group: Group, signal?: AbortSignal) =>
+    get<SeriesData>(`/api/series?${qs(from, to)}&group=${group}`, signal),
 };
 
 export const COLORS = [
@@ -56,6 +59,10 @@ export const COLORS = [
   "#f87171",
   "#a3e635",
 ];
+
+/** "other" and "unknown" are not a category like the rest; keep them grey. */
+export const colorOf = (name: string, i: number) =>
+  name === "other" || name === "unknown" ? "#5b5b66" : COLORS[i % COLORS.length];
 
 export const fmt = (n: number) =>
   n >= 1_000_000

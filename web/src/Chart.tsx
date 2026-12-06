@@ -1,18 +1,23 @@
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { COLORS, type SeriesData } from "./api";
+import { colorOf, type SeriesData } from "./api";
+import { stack, type Mode } from "./stack";
 
 type Props = {
   data: SeriesData | null;
   hidden: Set<string>;
+  mode: Mode;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
 
 const HEIGHT = 320;
 
-export function Chart({ data, hidden, onZoom, onReset }: Props) {
+const axisFmt = (v: number) =>
+  v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v));
+
+export function Chart({ data, hidden, mode, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const zoom = useRef(onZoom);
@@ -20,20 +25,40 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
   zoom.current = onZoom;
   reset.current = onReset;
 
-  // Columns are stable for a given set of services; rebuild only if that
-  // set changes, otherwise just swap the data.
-  const columns = data?.series.map((s) => s.name).join("|") ?? "";
+  // Rebuild only when the columns or the scale change; otherwise just setData.
+  const columns = `${mode}|${data?.group ?? ""}|${data?.series.map((s) => s.name).join("|") ?? ""}`;
 
   useEffect(() => {
     const el = host.current;
     if (!el || !data) return;
+
+    const series: uPlot.Series[] = [{ label: "time" }];
+    data.series.forEach((s, j) => {
+      series.push({
+        label: s.name,
+        stroke: colorOf(s.name, j),
+        width: 1,
+        points: { show: false },
+        ...(j === 0 ? { fill: colorOf(s.name, j) + "aa" } : {}),
+      });
+    });
 
     const opts: uPlot.Options = {
       width: el.clientWidth,
       height: HEIGHT,
       padding: [12, 12, 0, 0],
       cursor: { drag: { x: true, y: false, setScale: false }, points: { size: 6 } },
-      scales: { x: { time: true } },
+      series,
+      scales: {
+        x: { time: true },
+        y: mode === "share" ? { range: () => [0, 100] as [number, number] } : {},
+      },
+      bands: data.series.slice(1).map((s, i) => ({
+        // series[0] is the upper edge, series[1] the lower one.
+        series: [i + 2, i + 1] as [number, number],
+        fill: colorOf(s.name, i + 1) + "aa",
+        dir: -1,
+      })),
       legend: { show: false },
       axes: [
         {
@@ -46,22 +71,12 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
         {
           stroke: "#6b6b75",
           font: "12px 'JetBrains Mono', ui-monospace, monospace",
-          size: 44,
+          size: 48,
           values: (_u, splits) =>
-            splits.map((v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(v))),
+            splits.map((v) => (mode === "share" ? `${Math.round(v)}%` : axisFmt(v))),
           grid: { stroke: "#1b1b1f", width: 1 },
           ticks: { stroke: "#29292f", width: 1 },
         },
-      ],
-      series: [
-        { label: "time" },
-        ...data.series.map((s, i) => ({
-          label: s.name,
-          stroke: COLORS[i % COLORS.length],
-          width: 1.5,
-          fill: COLORS[i % COLORS.length] + "18",
-          points: { show: false },
-        })),
       ],
       hooks: {
         setSelect: [
@@ -77,8 +92,7 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
       },
     };
 
-    const aligned: uPlot.AlignedData = [data.x, ...data.series.map((s) => s.values)];
-    const p = new uPlot(opts, aligned, el);
+    const p = new uPlot(opts, stack(data, hidden, mode), el);
     plot.current = p;
 
     const ro = new ResizeObserver(() => p.setSize({ width: el.clientWidth, height: HEIGHT }));
@@ -97,14 +111,8 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
 
   useEffect(() => {
     if (!plot.current || !data) return;
-    plot.current.setData([data.x, ...data.series.map((s) => s.values)]);
-  }, [data]);
-
-  useEffect(() => {
-    const p = plot.current;
-    if (!p || !data) return;
-    data.series.forEach((s, i) => p.setSeries(i + 1, { show: !hidden.has(s.name) }));
-  }, [hidden, data]);
+    plot.current.setData(stack(data, hidden, mode));
+  }, [data, hidden, mode]);
 
   return <div ref={host} className="w-full" />;
 }

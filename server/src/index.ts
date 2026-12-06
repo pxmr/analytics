@@ -108,13 +108,37 @@ app.get("/api/overview", (c) => {
   return c.json(body);
 });
 
+const GROUPS: Record<
+  string,
+  { expr: string; names: string[] | null; label: string }
+> = {
+  service: { expr: "service", names: null, label: "by service" },
+  platform: {
+    expr: "coalesce(platform, 'unknown')",
+    names: ["windows", "macos", "linux", "android", "ios", "other", "unknown"],
+    label: "by platform",
+  },
+  client: {
+    expr: "client_type",
+    names: ["human", "bot", "unknown"],
+    label: "by client",
+  },
+  status: {
+    expr: "(status / 100) || 'xx'",
+    names: ["2xx", "3xx", "4xx", "5xx"],
+    label: "by status",
+  },
+};
+
 app.get("/api/series", (c) => {
   const { from, to } = windowOf(c);
   const { step, label } = pickStep(to - from);
+  const group = GROUPS[c.req.query("group") ?? ""] ? (c.req.query("group") as string) : "service";
+  const { expr, names: fixed } = GROUPS[group];
 
-  const body = memo(`se:${from}:${to}`, () => {
+  const body = memo(`se:${group}:${from}:${to}`, () => {
     const rows = q(
-      `select service as key, (ts_ms / ${step}) * ${step} as bucket, count(*) as count
+      `select ${expr} as key, (ts_ms / ${step}) * ${step} as bucket, count(*) as count
          from event
         where ts_ms >= ? and ts_ms <= ?
         group by 1, 2
@@ -128,28 +152,26 @@ app.get("/api/series", (c) => {
     const x: number[] = [];
     for (let t = first; t <= last; t += step) x.push(t / 1000);
 
-    // Every known service, even with no rows in this window, so the chart's
-    // columns stay stable while the window moves.
-    const names = (q("select name from service order by name") as { name: string }[]).map(
-      (r) => r.name,
-    );
-    const byService = new Map<string, Map<number, number>>(names.map((n) => [n, new Map()]));
+    // Fixed order per dimension so a category keeps its colour as windows move.
+    const names =
+      fixed ??
+      (q("select name from service order by name") as { name: string }[]).map((r) => r.name);
+
+    const values = new Map<string, Map<number, number>>(names.map((n) => [n, new Map()]));
     for (const r of rows) {
-      byService.get(String(r.key))?.set(Math.floor(Number(r.bucket) / 1000), Number(r.count));
+      const bucket = Math.floor(Number(r.bucket) / 1000);
+      const key = String(r.key);
+      if (!values.has(key)) values.set(key, new Map());
+      values.get(key)!.set(bucket, Number(r.count));
     }
 
-    // Alphabetical, not by volume: a service keeps its colour when the window
-    // changes, so the legend never reshuffles under the cursor.
-    const series = names.map((name) => {
-      const values = byService.get(name)!;
-      return {
-        name,
-        total: [...values.values()].reduce((a, b) => a + b, 0),
-        values: x.map((t) => values.get(t) ?? 0),
-      };
-    });
+    const series = [...values.entries()].map(([name, buckets]) => ({
+      name,
+      total: [...buckets.values()].reduce((a, b) => a + b, 0),
+      values: x.map((t) => buckets.get(t) ?? 0),
+    }));
 
-    return { from, to, interval: label, step, x, series };
+    return { from, to, group, interval: label, step, x, series };
   });
 
   return c.json(body);
