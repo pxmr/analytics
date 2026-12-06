@@ -1,0 +1,14 @@
+# data
+*.db
+*.db-wal
+*.db-shm
+data/
+
+# secrets and local config
+.env
+*.local
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/
