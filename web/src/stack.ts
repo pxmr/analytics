@@ -3,7 +3,7 @@ import type { SeriesData } from "./api";
 
 export type Mode = "count" | "share";
 
-/** Cumulative columns for a stacked bar chart; normalised to 100 when mode=share. */
+/** Cumulative columns for a stacked area; normalised to 100 when mode=share. */
 export function stack(data: SeriesData, hidden: Set<string>, mode: Mode): uPlot.AlignedData {
   const len = data.x.length;
   const sums = new Array(len).fill(0);
