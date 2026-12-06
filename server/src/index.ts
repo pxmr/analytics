@@ -12,9 +12,9 @@ const q = (sql: string, ...params: (string | number)[]) =>
   db.prepare(sql).all(...params) as Record<string, string | number | null>[];
 
 const STEPS = [
-  { max: 6 * 3600e3, step: 5 * 60e3, label: "5m" },
-  { max: 48 * 3600e3, step: 3600e3, label: "1h" },
-  { max: 14 * 86400e3, step: 6 * 3600e3, label: "6h" },
+  { max: 3 * 3600e3, step: 5 * 60e3, label: "5m" },
+  { max: 24 * 3600e3, step: 3600e3, label: "1h" },
+  { max: 7 * 86400e3, step: 6 * 3600e3, label: "6h" },
   { max: Infinity, step: 86400e3, label: "1d" },
 ];
 

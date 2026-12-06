@@ -52,11 +52,15 @@ safe: `(log_file, log_offset)` is unique, so a line cannot be counted twice.
 
 - **Scope** is a service or the whole host: chips across the top with each
   service's volume for the window. `all` is the default.
-- One stacked chart, split by a dimension chosen in the query line: `client
-  type`, `platform` or `status`. The default split is `client type` for the whole
-  host and `platform` for a single service.
+- One **stacked column chart**, split by a dimension chosen in the query line:
+  `client type`, `platform` or `status`. The default split is `client type` for
+  the whole host and `platform` for a single service.
 - Two measures: `count` (absolute, stacks to the window total) and `share %`
   (each bucket normalised to 100, so composition reads directly).
+- Columns, not areas: a bucket is a discrete count, and a quiet hour should read
+  as a short bar, not a slope. The interval is picked so a window stays around
+  30 columns: 5m up to 3h, 1h up to 24h, 6h up to 7d, 1d beyond. Zooming
+  re-picks it.
 - Below the chart, for the same visible window and scope: the other dimensions,
   status and path. The panel for the dimension already drawn is omitted, not
   duplicated.
