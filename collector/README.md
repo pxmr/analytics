@@ -18,6 +18,8 @@ data/analytics.db                tier 1: projection, disposable
 go run ./collector archive            # rotated files → data/raw, verbatim
 go run ./collector ingest --fresh     # archive + live files → analytics.db
 go run ./collector ingest             # later runs: idempotent top-up
+go run ./collector prune --dry-run    # what raw would be dropped
+go run ./collector prune              # drop raw older than 90 days
 ```
 
 Build a single binary for the host:
@@ -43,6 +45,12 @@ go build -o bin/collector ./collector
   that file resumes the same cursor and the same address space.
 - **One writer at a time.** A `.lock` file next to the database is taken with
   `flock`; a second run exits immediately.
+- **Retention never deletes un-ingested raw.** `prune` only removes an archive
+  that has an ingest cursor, so the one unrecoverable mistake — losing a file
+  that was never projected — cannot happen. Derived rows are kept forever.
+- **Truncation is handled.** If a file shrinks below its cursor (copytruncate,
+  `> file`), its rows for that inode are dropped and it is re-ingested from
+  zero instead of stalling forever.
 
 ## Identity and the visitor hash
 

@@ -210,11 +210,11 @@ func (g *ingester) ingestFile(s source, stats *ingestStats) (int, error) {
 		r = gz
 		ino = inodeFromComment(gz.Header.Comment)
 	}
+	fi, statErr := f.Stat()
+	if statErr != nil {
+		return 0, statErr
+	}
 	if ino == 0 {
-		fi, err := f.Stat()
-		if err != nil {
-			return 0, err
-		}
 		ino = inodeOf(fi)
 	}
 
@@ -232,6 +232,19 @@ func (g *ingester) ingestFile(s source, stats *ingestStats) (int, error) {
 	case err != nil && err != sql.ErrNoRows:
 		return 0, err
 	case err == sql.ErrNoRows:
+		startOffset = 0
+	}
+	if !s.immutable && startOffset > fi.Size() {
+		// The file was truncated in place (logrotate copytruncate, a manual
+		// `> file`). Its old bytes are gone, so its rows are stale: drop them
+		// and start over rather than seeking past EOF and stalling forever.
+		fmt.Fprintf(os.Stderr, "%s: truncated, re-ingesting from 0\n", s.name)
+		if _, err := g.db.Exec("DELETE FROM event WHERE service = ? AND log_ino = ?", service, ino); err != nil {
+			return 0, err
+		}
+		if _, err := g.db.Exec("DELETE FROM ingest_cursor WHERE log_id = ?", logID); err != nil {
+			return 0, err
+		}
 		startOffset = 0
 	}
 	if !s.immutable && startOffset > 0 {

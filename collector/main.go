@@ -23,6 +23,8 @@ func main() {
 		err = runArchive(os.Args[2:])
 	case "ingest":
 		err = runIngest(os.Args[2:])
+	case "prune":
+		err = runPrune(os.Args[2:])
 	case "-h", "--help", "help":
 		usage()
 		return
@@ -49,6 +51,10 @@ usage:
                    [--key data/visitor.key] [--fresh]
       Build the queryable projection from the archive plus the live files.
       Idempotent; rotating a live file into an archive cannot double-count it.
+
+  collector prune [--src data/raw] [--db data/analytics.db]
+                  [--keep-raw-days 90] [--dry-run]
+      Delete raw archives past retention, but only ones already ingested.
 
 Both stages are safe to re-run. Run from the repository root.
 `)
