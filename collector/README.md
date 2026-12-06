@@ -71,9 +71,33 @@ The projection has a schema version (`meta.schema_version`). A build that finds
 an older one refuses to write and tells you to re-run with `--fresh`. The
 projection is disposable; migrations are not a feature yet.
 
+## Container
+
+The deployment unit is an image, because the Caddy log volume is root-owned
+mode 600 and no host user can read it. GoAccess already works the same way.
+
+```sh
+docker build -t analytics-collector ./collector
+
+docker run --rm -v edge_access-logs:/logs:ro -v /var/lib/analytics:/data \
+  analytics-collector archive --src /logs --dst /data/raw
+
+docker run --rm -v edge_access-logs:/logs:ro -v /var/lib/analytics:/data \
+  analytics-collector ingest --src /data/raw --live /logs \
+  --db /data/analytics.db --key /data/visitor.key
+```
+
+The image is `scratch` + one static binary (~11 MB). It runs as root **inside**
+the container on purpose — that is the only way to read the volume — so the
+sandbox does the work instead: read-only root filesystem, `network_mode: none`,
+`cap_drop: ALL`, `no-new-privileges`, and only the two mounts it needs.
+
+Published by `.github/workflows/container.yml` as
+`ghcr.io/<owner>/analytics-collector`.
+
 ## On the host
 
-The checkout is code only; the data lives outside it:
+Live in `/var/lib/analytics`, mounted at `/data`:
 
 ```
 /var/lib/analytics/raw/<file>.log.gz
@@ -81,6 +105,5 @@ The checkout is code only; the data lives outside it:
 /var/lib/analytics/visitor.key
 ```
 
-So the stages are called with `--src /var/lib/analytics/raw`, `--dst
-/var/lib/analytics/raw`, `--db /var/lib/analytics/analytics.db`, `--live
-<the mounted log directory>`, and the Caddy log volume is mounted read-only.
+The Caddy volume mounts at `/logs` read-only. The deployment layer (systemd
+timer, compose service) belongs in the `edge` repository, not here.
