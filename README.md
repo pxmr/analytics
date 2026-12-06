@@ -50,17 +50,21 @@ safe: `(log_file, log_offset)` is unique, so a line cannot be counted twice.
 
 ## The screen
 
-- One stacked chart, split by a dimension chosen in the query line: `service`,
-  `platform`, `client type` or `status`. Same data, different group-by.
+- **Scope** is a service or the whole host: chips across the top with each
+  service's volume for the window. `all` is the default.
+- One stacked chart, split by a dimension chosen in the query line: `client
+  type`, `platform` or `status`. The default split is `client type` for the whole
+  host and `platform` for a single service.
 - Two measures: `count` (absolute, stacks to the window total) and `share %`
   (each bucket normalised to 100, so composition reads directly).
-- Below the chart, for the same visible window: the other dimensions, status and
-  path. The panel for the dimension already drawn is omitted, not duplicated.
+- Below the chart, for the same visible window and scope: the other dimensions,
+  status and path. The panel for the dimension already drawn is omitted, not
+  duplicated.
 - The chart is the filter. Zoom or brush a range and every panel re-scopes to
   it. Every applied filter is a visible chip; removing it is one click.
-- A readable line always states the query on screen, and the group and measure
-  are editable right there, e.g.
-  `count(requests) · by service · count · 7d · 1h`.
+- A readable line always states the query on screen, and the measure, scope and
+  group are editable right there, e.g.
+  `share % requests · scope: unrom · by platform · 7d · 6h`.
 - Legend chips hide a band in the chart only (marked "chart only" while active);
   they are not a filter. Click a row → the individual requests behind that
   count is the next thing to build.

@@ -21,7 +21,8 @@ export default function App() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [series, setSeries] = useState<SeriesData | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [group, setGroup] = useState<Group>("service");
+  const [scope, setScope] = useState<string>("all");
+  const [group, setGroup] = useState<Group>("client");
   const [mode, setMode] = useState<Mode>("count");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +38,8 @@ export default function App() {
     const ac = new AbortController();
     setBusy(true);
     Promise.all([
-      api.overview(range.from, range.to, ac.signal),
-      api.series(range.from, range.to, group, ac.signal),
+      api.overview(range.from, range.to, scope, ac.signal),
+      api.series(range.from, range.to, group, scope, ac.signal),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -48,7 +49,7 @@ export default function App() {
       })
       .catch((e) => e.name !== "AbortError" && (setError(String(e)), setBusy(false)));
     return () => ac.abort();
-  }, [range, group]);
+  }, [range, group, scope]);
 
   const apply = (id: (typeof PRESETS)[number]["id"]) => {
     const p = PRESETS.find((x) => x.id === id)!;
@@ -79,7 +80,14 @@ export default function App() {
       return next;
     });
 
+  const selectScope = (next: string) => {
+    setScope(next);
+    setGroup(next === "all" ? "client" : "platform");
+    setHidden(new Set());
+  };
+
   const total = overview?.totals.total ?? 0;
+  const allTotal = (overview?.services ?? []).reduce((a, s) => a + s.count, 0);
   const bots = overview?.client.find((r) => r.key === "bot")?.count ?? 0;
 
   const windowLabel = useMemo(() => {
@@ -149,25 +157,6 @@ export default function App() {
         {/* the query on screen, stated verbatim — and editable */}
         <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
           <span className="text-faint">query</span>
-          <span>{mode === "share" ? "share" : "count"}(requests)</span>
-          <span className="text-faint">·</span>
-          <label className="flex items-center gap-1">
-            <span className="text-faint">by</span>
-            <select
-              value={group}
-              onChange={(e) => {
-                setGroup(e.target.value as Group);
-                setHidden(new Set());
-              }}
-              className="cursor-pointer appearance-none rounded bg-panel-2 px-1.5 py-0.5 text-fg outline-none hover:bg-line-2"
-            >
-              <option value="service">service</option>
-              <option value="platform">platform</option>
-              <option value="client">client type</option>
-              <option value="status">status</option>
-            </select>
-          </label>
-          <span className="text-faint">·</span>
           <div className="flex rounded bg-panel-2 p-0.5">
             {(["count", "share"] as Mode[]).map((m) => (
               <button
@@ -181,6 +170,25 @@ export default function App() {
               </button>
             ))}
           </div>
+          <span>requests</span>
+          <span className="text-faint">·</span>
+          <span>scope: {scope}</span>
+          <span className="text-faint">·</span>
+          <label className="flex items-center gap-1">
+            <span className="text-faint">by</span>
+            <select
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value as Group);
+                setHidden(new Set());
+              }}
+              className="cursor-pointer appearance-none rounded bg-panel-2 px-1.5 py-0.5 text-fg outline-none hover:bg-line-2"
+            >
+              <option value="client">client type</option>
+              <option value="platform">platform</option>
+              <option value="status">status</option>
+            </select>
+          </label>
           <span className="text-faint">·</span>
           <span>client: any</span>
           <span className="text-faint">·</span>
@@ -190,6 +198,27 @@ export default function App() {
           <span className="text-faint">·</span>
           <span>{overview?.interval ?? "…"} buckets</span>
           {busy && <span className="ml-2 text-accent">computing…</span>}
+        </div>
+
+        {/* scope: which service, or the whole host */}
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-line py-2">
+          <span className="mr-1 font-mono text-[12px] text-faint">scope</span>
+          {[{ key: "all", count: allTotal }, ...(overview?.services ?? [])].map(
+            (s) => (
+              <button
+                key={s.key}
+                onClick={() => selectScope(s.key)}
+                className={`flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[12px] transition-colors ${
+                  scope === s.key
+                    ? "border-line-2 bg-panel-2 text-fg"
+                    : "border-transparent text-muted hover:bg-panel-2 hover:text-fg"
+                }`}
+              >
+                {s.key}
+                <span className="text-faint">{fmt(s.count)}</span>
+              </button>
+            ),
+          )}
         </div>
 
         {error && (

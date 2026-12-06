@@ -27,6 +27,12 @@ function windowOf(c: { req: { query: (k: string) => string | undefined } }) {
   return { from: Math.min(from, to), to };
 }
 
+/** A service is a scope, not a chart dimension: unset means the whole host. */
+function scopeOf(c: { req: { query: (k: string) => string | undefined } }) {
+  const s = c.req.query("service");
+  return s && s !== "all" ? s : null;
+}
+
 // Same window asked twice (a reload, a panel toggle, a re-render) should not
 // pay for the scan again. Rows never change under a running server in the
 // local snapshot, and 15s keeps a live-in-memory variant honest.
@@ -55,12 +61,18 @@ app.get("/api/meta", (c) =>
 app.get("/api/overview", (c) => {
   const { from, to } = windowOf(c);
   const { step, label } = pickStep(to - from);
+  const scope = scopeOf(c);
 
-  const body = memo(`ov:${from}:${to}`, () => {
+  const body = memo(`ov:${scope ?? "*"}:${from}:${to}`, () => {
+    const sf = scope ? " and service = ?" : "";
+    const sp = scope ? [scope] : [];
+
     const totals = q(
-      "select count(*) as total, count(distinct visitor) as visitors, count(distinct client_ip) as ips from event where ts_ms >= ? and ts_ms <= ?",
+      `select count(*) as total, count(distinct visitor) as visitors, count(distinct client_ip) as ips
+         from event where ts_ms >= ? and ts_ms <= ?${sf}`,
       from,
       to,
+      ...sp,
     )[0];
 
     // One materialised scan, then cheap groups over it. Splitting this into a
@@ -69,10 +81,9 @@ app.get("/api/overview", (c) => {
       `WITH f AS MATERIALIZED (
          SELECT service, client_type, platform, (status / 100) || 'xx' AS st,
                 path, coalesce(country, '??') AS country
-           FROM event WHERE ts_ms >= ? AND ts_ms <= ?
+           FROM event WHERE ts_ms >= ? AND ts_ms <= ?${sf}
        )
-       SELECT 'service' AS dim, service AS key, count(*) AS count FROM f GROUP BY 2
-       UNION ALL SELECT 'client', client_type, count(*) FROM f GROUP BY 2
+       SELECT 'client' AS dim, client_type AS key, count(*) AS count FROM f GROUP BY 2
        UNION ALL SELECT 'platform', platform, count(*) FROM f GROUP BY 2
        UNION ALL SELECT 'status', st, count(*) FROM f GROUP BY 2
        UNION ALL SELECT 'country', country, count(*) FROM f GROUP BY 2
@@ -81,6 +92,19 @@ app.get("/api/overview", (c) => {
        )`,
       from,
       to,
+      ...sp,
+    );
+
+    // The scope chips need every service's volume even while one is selected,
+    // so this one is deliberately not filtered by the current scope.
+    const services = memo(`svc:${from}:${to}`, () =>
+      q(
+        `select service as key, count(*) as count
+           from event where ts_ms >= ? and ts_ms <= ?
+          group by 1 order by 2 desc`,
+        from,
+        to,
+      ),
     );
 
     const pick = (dim: string) =>
@@ -93,9 +117,11 @@ app.get("/api/overview", (c) => {
     return {
       from,
       to,
+      scope,
       interval: label,
       step,
       totals,
+      services,
       client: pick("client"),
       platform: pick("platform"),
       status: pick("status"),
@@ -133,18 +159,23 @@ const GROUPS: Record<
 app.get("/api/series", (c) => {
   const { from, to } = windowOf(c);
   const { step, label } = pickStep(to - from);
-  const group = GROUPS[c.req.query("group") ?? ""] ? (c.req.query("group") as string) : "service";
+  const scope = scopeOf(c);
+  const group = GROUPS[c.req.query("group") ?? ""] ? (c.req.query("group") as string) : "client";
   const { expr, names: fixed } = GROUPS[group];
 
-  const body = memo(`se:${group}:${from}:${to}`, () => {
+  const body = memo(`se:${scope ?? "*"}:${group}:${from}:${to}`, () => {
+    const sf = scope ? " and service = ?" : "";
+    const sp = scope ? [scope] : [];
+
     const rows = q(
       `select ${expr} as key, (ts_ms / ${step}) * ${step} as bucket, count(*) as count
          from event
-        where ts_ms >= ? and ts_ms <= ?
+        where ts_ms >= ? and ts_ms <= ?${sf}
         group by 1, 2
         order by 2`,
       from,
       to,
+      ...sp,
     );
 
     const first = Math.ceil(from / step) * step;
@@ -171,7 +202,7 @@ app.get("/api/series", (c) => {
       values: x.map((t) => buckets.get(t) ?? 0),
     }));
 
-    return { from, to, group, interval: label, step, x, series };
+    return { from, to, scope, group, interval: label, step, x, series };
   });
 
   return c.json(body);
@@ -179,14 +210,17 @@ app.get("/api/series", (c) => {
 
 app.get("/api/requests", (c) => {
   const { from, to } = windowOf(c);
+  const scope = scopeOf(c);
+  const sf = scope ? " and service = ?" : "";
   const rows = q(
     `select ts_ms, service, method, path, status, client_type, client_reason,
             platform, country, bytes, duration_ms
        from event
-      where ts_ms >= ? and ts_ms <= ?
+      where ts_ms >= ? and ts_ms <= ?${sf}
       order by ts_ms desc limit 200`,
     from,
     to,
+    ...(scope ? [scope] : []),
   );
   return c.json({ rows });
 });

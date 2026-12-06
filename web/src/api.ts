@@ -3,9 +3,11 @@ export type CountRow = { key: string; count: number; visitors?: number };
 export type Overview = {
   from: number;
   to: number;
+  scope: string | null;
   interval: string;
   step: number;
   totals: { total: number; visitors: number; ips: number };
+  services: CountRow[];
   client: CountRow[];
   platform: CountRow[];
   status: CountRow[];
@@ -17,6 +19,7 @@ export type Overview = {
 export type SeriesData = {
   from: number;
   to: number;
+  scope: string | null;
   group: Group;
   interval: string;
   step: number;
@@ -37,15 +40,17 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const qs = (from: number, to: number) =>
-  `from=${Math.round(from)}&to=${Math.round(to)}`;
+const qs = (from: number, to: number, scope: string) =>
+  `from=${Math.round(from)}&to=${Math.round(to)}${
+    scope && scope !== "all" ? `&service=${encodeURIComponent(scope)}` : ""
+  }`;
 
 export const api = {
   meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
-  overview: (from: number, to: number, signal?: AbortSignal) =>
-    get<Overview>(`/api/overview?${qs(from, to)}`, signal),
-  series: (from: number, to: number, group: Group, signal?: AbortSignal) =>
-    get<SeriesData>(`/api/series?${qs(from, to)}&group=${group}`, signal),
+  overview: (from: number, to: number, scope: string, signal?: AbortSignal) =>
+    get<Overview>(`/api/overview?${qs(from, to, scope)}`, signal),
+  series: (from: number, to: number, group: Group, scope: string, signal?: AbortSignal) =>
+    get<SeriesData>(`/api/series?${qs(from, to, scope)}&group=${group}`, signal),
 };
 
 export const COLORS = [
