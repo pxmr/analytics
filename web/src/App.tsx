@@ -1,0 +1,300 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, COLORS, fmt, pct, type Meta, type Overview, type SeriesData } from "./api";
+import { Chart } from "./Chart";
+
+const PRESETS = [
+  { id: "24h", label: "24h", ms: 24 * 3600e3 },
+  { id: "7d", label: "7d", ms: 7 * 86400e3 },
+  { id: "30d", label: "30d", ms: 30 * 86400e3 },
+] as const;
+
+type Preset = (typeof PRESETS)[number]["id"] | "all" | "custom";
+
+const day = (ms: number) =>
+  new Date(ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+
+export default function App() {
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [preset, setPreset] = useState<Preset>("7d");
+  const [range, setRange] = useState({ from: Date.now() - 7 * 86400e3, to: Date.now() });
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [series, setSeries] = useState<SeriesData | null>(null);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const base = useRef<{ from: number; to: number; preset: Preset } | null>(null);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    api.meta(ac.signal).then(setMeta).catch(() => {});
+    return () => ac.abort();
+  }, []);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    setBusy(true);
+    Promise.all([
+      api.overview(range.from, range.to, ac.signal),
+      api.series(range.from, range.to, ac.signal),
+    ])
+      .then(([o, s]) => {
+        setOverview(o);
+        setSeries(s);
+        setError(null);
+        setBusy(false);
+      })
+      .catch((e) => e.name !== "AbortError" && (setError(String(e)), setBusy(false)));
+    return () => ac.abort();
+  }, [range]);
+
+  const apply = (id: (typeof PRESETS)[number]["id"]) => {
+    const p = PRESETS.find((x) => x.id === id)!;
+    const to = Date.now();
+    base.current = null;
+    setPreset(id);
+    setRange({ from: to - p.ms, to });
+  };
+
+  const zoom = (from: number, to: number) => {
+    if (!base.current) base.current = { ...range, preset };
+    setPreset("custom");
+    setRange({ from, to });
+  };
+
+  const reset = () => {
+    if (base.current) {
+      setRange({ from: base.current.from, to: base.current.to });
+      setPreset(base.current.preset);
+      base.current = null;
+    }
+  };
+
+  const toggle = (name: string) =>
+    setHidden((h) => {
+      const next = new Set(h);
+      next.has(name) ? next.delete(name) : next.add(name);
+      return next;
+    });
+
+  const total = overview?.totals.total ?? 0;
+  const bots = overview?.client.find((r) => r.key === "bot")?.count ?? 0;
+
+  const windowLabel = useMemo(() => {
+    if (preset !== "custom") return preset;
+    return `${day(range.from)} → ${day(range.to)}`;
+  }, [preset, range]);
+
+  return (
+    <div className="min-h-full">
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-[1440px] items-center gap-6 px-5 py-3">
+          <div className="flex items-baseline gap-3">
+            <span className="text-[15px] font-semibold tracking-tight">analytics</span>
+            <span className="font-mono text-[11px] text-faint">read-only · caddy access logs</span>
+          </div>
+
+          <div className="ml-auto flex items-center gap-1">
+            {PRESETS.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => apply(p.id)}
+                className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                  preset === p.id
+                    ? "bg-panel-2 text-fg"
+                    : "text-muted hover:bg-panel-2 hover:text-fg"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+            {meta && (
+              <button
+                onClick={() => {
+                  base.current = null;
+                  setPreset("all");
+                  setRange({ from: meta.range.min, to: meta.range.max });
+                }}
+                className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                  preset === "all"
+                    ? "bg-panel-2 text-fg"
+                    : "text-muted hover:bg-panel-2 hover:text-fg"
+                }`}
+              >
+                all
+              </button>
+            )}
+            {preset === "custom" && (
+              <button
+                onClick={reset}
+                className="ml-1 rounded border border-line px-2.5 py-1 font-mono text-[11px] text-accent hover:bg-panel-2"
+              >
+                reset zoom
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1440px] px-5 pb-16">
+        {/* the query on screen, stated verbatim */}
+        <div className="overflow-x-auto border-b border-line py-2 font-mono text-[11px] text-muted">
+          <span className="text-faint">query </span>
+          count(requests) <span className="text-faint">·</span> by service{" "}
+          <span className="text-faint">·</span> client: any{" "}
+          <span className="text-faint">·</span> path: all{" "}
+          <span className="text-faint">·</span> {windowLabel}{" "}
+          <span className="text-faint">·</span> {overview?.interval ?? "…"} buckets
+          {busy && <span className="ml-2 text-accent">computing…</span>}
+        </div>
+
+        {error && (
+          <div className="mt-4 rounded border border-red-900/60 bg-red-950/30 px-3 py-2 font-mono text-[12px] text-red-300">
+            {error}
+          </div>
+        )}
+
+        {/* totals */}
+        <div
+          className={`grid grid-cols-2 gap-px border-b border-line bg-line transition-opacity duration-150 md:grid-cols-4 ${
+            busy && overview ? "opacity-50" : ""
+          }`}
+        >
+          <Kpi label="requests" value={fmt(total)} />
+          <Kpi label="visitors" value={fmt(overview?.totals.visitors ?? 0)} hint="distinct/day" />
+          <Kpi label="unique ips" value={fmt(overview?.totals.ips ?? 0)} />
+          <Kpi label="bots" value={pct(bots, total)} hint={fmt(bots) + " requests"} />
+        </div>
+
+        {/* legend */}
+        <div className="flex flex-wrap items-center gap-1.5 py-3">
+          {series?.series.map((s, i) => {
+            const off = hidden.has(s.name);
+            return (
+              <button
+                key={s.name}
+                onClick={() => toggle(s.name)}
+                className={`group flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[11px] transition-colors ${
+                  off
+                    ? "border-line text-faint"
+                    : "border-line-2 bg-panel-2 text-fg hover:border-line-2"
+                }`}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ background: off ? "#3a3a42" : COLORS[i % COLORS.length] }}
+                />
+                {s.name}
+                <span className="text-faint">{fmt(s.total)}</span>
+              </button>
+            );
+          })}
+          <span className="ml-auto font-mono text-[10px] text-faint">
+            drag to zoom · double-click to reset
+          </span>
+        </div>
+
+        <section className="rounded border border-line bg-panel px-2 pt-2 pb-1">
+          <Chart data={series} hidden={hidden} onZoom={zoom} onReset={reset} />
+        </section>
+
+        <div
+          className={`mt-4 grid gap-4 transition-opacity duration-150 md:grid-cols-2 xl:grid-cols-4 ${
+            busy && overview ? "opacity-50" : ""
+          }`}
+        >
+          <Panel title="platform" rows={overview?.platform ?? []} total={total} />
+          <Panel title="client type" rows={overview?.client ?? []} total={total} />
+          <Panel title="status" rows={overview?.status ?? []} total={total} />
+          <Panel
+            title="country"
+            rows={overview?.country ?? []}
+            total={total}
+            empty={overview && !overview.hasGeo ? "no GeoIP database" : undefined}
+            note={
+              overview && !overview.hasGeo
+                ? "country is not guessed — install GeoLite2 to fill this"
+                : undefined
+            }
+          />
+        </div>
+
+        <div className="mt-4">
+          <Panel title="path" rows={overview?.paths ?? []} total={total} limit={24} wide />
+        </div>
+
+        <footer className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 font-mono text-[10px] text-faint">
+          <span>
+            data {meta ? `${day(meta.range.min)} → ${day(meta.range.max)}` : "…"}
+          </span>
+          <span>{meta?.services.length ?? 0} services</span>
+          <span>every request, bots included</span>
+          <span className="ml-auto">times in your local zone</span>
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="bg-ink px-4 py-3">
+      <div className="font-mono text-[10px] tracking-widest text-faint uppercase">{label}</div>
+      <div className="mt-1 text-2xl font-medium tracking-tight">{value}</div>
+      {hint && <div className="mt-0.5 font-mono text-[10px] text-faint">{hint}</div>}
+    </div>
+  );
+}
+
+function Panel({
+  title,
+  rows,
+  total,
+  empty,
+  note,
+  limit = 10,
+  wide,
+}: {
+  title: string;
+  rows: { key: string; count: number }[];
+  total: number;
+  empty?: string;
+  note?: string;
+  limit?: number;
+  wide?: boolean;
+}) {
+  const shown = rows.slice(0, limit);
+  const max = shown[0]?.count ?? 1;
+  return (
+    <section className="rounded border border-line bg-panel">
+      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+        <h2 className="font-mono text-[10px] tracking-widest text-muted uppercase">{title}</h2>
+        <span className="font-mono text-[10px] text-faint">{fmt(total)} req</span>
+      </div>
+      <div className={wide ? "grid gap-x-8 px-3 py-2 md:grid-cols-2" : "px-3 py-2"}>
+        {shown.length === 0 && (
+          <p className="py-6 text-center font-mono text-[11px] text-faint">{empty ?? "no data"}</p>
+        )}
+        {shown.map((r) => (
+          <div key={r.key} className="group relative flex items-center gap-2 py-[3px]">
+            <div
+              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
+              style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+            />
+            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[11px] text-fg/90">
+              {r.key === "??" ? "unknown" : r.key}
+            </span>
+            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[11px] text-fg/80">
+              {fmt(r.count)}
+            </span>
+            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[10px] text-faint">
+              {pct(r.count, total)}
+            </span>
+          </div>
+        ))}
+      </div>
+      {note && (
+        <div className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-faint">{note}</div>
+      )}
+    </section>
+  );
+}

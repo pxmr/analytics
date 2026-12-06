@@ -109,10 +109,28 @@ any derived table can be rebuilt.
 ```
 README.md              this file
 docs/mapping.md        Caddy log line → event columns, what is and isn't derivable
-docs/schema.sql        SQLite schema (draft)
+docs/schema.sql        SQLite schema
+tools/ingest.py        throwaway local ingest: data/logs → data/analytics.db
+server/                Hono API over the SQLite file (node:sqlite, no build step)
+web/                   Vite + React + Tailwind + uPlot, the actual product
+data/                  gitignored: log copy, analytics.db
 ```
+
+## Run it
+
+```sh
+# one-time: copy the host's log volume into data/logs, then
+python3 tools/ingest.py --fresh    # ~75s for 594k requests
+npm install
+npm run dev                        # api :8787, web :5173
+```
+
+`tools/ingest.py` is a throwaway: it exists to give the UI real data locally.
+The API reads `data/analytics.db` (override with `DB=...`) and caches each
+window for 15s.
 
 ## Status
 
-Design and schema only. No ingestion, no queries, no UI yet. The mapping is the
-next thing to get right — a wrong field here is a wrong number forever.
+Working local prototype: ingest, API and the one screen. Country is empty until
+a GeoIP database exists. Not done yet: filtering chips, click-through from a
+row to the requests behind it, per-service zoom, live tailing on the host.

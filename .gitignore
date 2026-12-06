@@ -4,6 +4,10 @@
 *.db-shm
 data/
 
+# dependencies and build output
+node_modules/
+dist/
+
 # secrets and local config
 .env
 *.local
