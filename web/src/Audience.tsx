@@ -232,10 +232,10 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         </div>
       </section>
 
-      <div className="flex items-center gap-2 py-2">
+      <div className="py-2">
         <div
           ref={legendRef}
-          className={`flex min-w-0 flex-1 items-center gap-1.5 ${
+          className={`flex items-center gap-1.5 ${
             expanded ? "max-h-[104px] flex-wrap overflow-y-auto" : "flex-nowrap overflow-hidden"
           }`}
         >
@@ -271,12 +271,14 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         )}
         </div>
         {(overflowing || expanded) && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[12px] text-muted hover:text-fg"
-          >
-            {expanded ? "collapse" : "expand"}
-          </button>
+          <div className="mt-1 text-center">
+            <button
+              onClick={() => setExpanded((v) => !v)}
+              className="rounded px-1.5 py-0.5 font-mono text-[12px] text-muted hover:text-fg"
+            >
+              {expanded ? "collapse" : "expand"}
+            </button>
+          </div>
         )}
       </div>
 
