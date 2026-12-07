@@ -5,7 +5,6 @@ import { colorOf, fmt, type SeriesData } from "./api";
 
 type Props = {
   data: SeriesData | null;
-  hidden: Set<string>;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
@@ -21,7 +20,7 @@ const aligned = (data: SeriesData): uPlot.AlignedData => [
   ...data.series.map((s) => s.values),
 ];
 
-export function Chart({ data, hidden, onZoom, onReset }: Props) {
+export function Chart({ data, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
@@ -117,14 +116,6 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
     plot.current.setData(aligned(data));
   }, [data]);
 
-  // Only the ungrouped views/sessions chips hide a line; a real exclusion is
-  // applied server-side and the category disappears from the data itself.
-  useEffect(() => {
-    const p = plot.current;
-    if (!p || !data) return;
-    data.series.forEach((s, i) => p.setSeries(i + 1, { show: !hidden.has(s.name) }));
-  }, [hidden, data]);
-
 
   const daily = (data?.step ?? 0) >= 86400e3;
   const when =
@@ -145,7 +136,7 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
             value: s.values[tip.i] ?? 0,
             colour: colorOf(s.name, i),
           }))
-          .filter((r) => r.value > 0 && !hidden.has(r.name))
+          .filter((r) => r.value > 0)
           .sort((a, b) => b.value - a.value)
       : [];
   const shown = rows.slice(0, 8);
