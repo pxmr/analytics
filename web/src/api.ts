@@ -50,7 +50,8 @@ export type AudienceGroup =
   | "query"
   | "city"
   | "region"
-  | "referrer_path";
+  | "referrer_path"
+  | "title";
 
 async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });

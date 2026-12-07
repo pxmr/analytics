@@ -70,6 +70,7 @@ const AUD_GROUPS: Record<string, string> = {
   city: "coalesce(nullif(city, ''), 'unknown')",
   region: "coalesce(nullif(region, ''), 'unknown')",
   referrer_path: "coalesce(nullif(referrer_path, ''), '(direct)')",
+  title: "coalesce(nullif(title, ''), '(no title)')",
 };
 
 /** exclude=device:mobile — an exclusion applies to every dimension and panel,

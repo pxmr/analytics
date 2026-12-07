@@ -26,6 +26,7 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "city", label: "city" },
   { id: "region", label: "region" },
   { id: "referrer_path", label: "referrer path" },
+  { id: "title", label: "page title" },
 ];
 
 const day = (ms: number) =>
