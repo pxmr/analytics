@@ -154,16 +154,18 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
               reset
             </button>
           )}
-          <span className="pl-2">
-            <button
-              onClick={() => setStacked((v) => !v)}
-              className={`rounded px-2 py-0.5 transition-colors ${
-                stacked ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
-              }`}
-            >
-              stacked
-            </button>
-          </span>
+          {group !== "none" && (
+            <span className="pl-2">
+              <button
+                onClick={() => setStacked((v) => !v)}
+                className={`rounded px-2 py-0.5 transition-colors ${
+                  stacked ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+                }`}
+              >
+                stacked
+              </button>
+            </span>
+          )}
         </div>
       </div>
 
@@ -239,7 +241,13 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       </div>
 
       <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
-        <Chart data={series} colours={colours} stacked={stacked} onZoom={onZoom} onReset={onReset} />
+        <Chart
+          data={series}
+          colours={colours}
+          stacked={stacked && group !== "none"}
+          onZoom={onZoom}
+          onReset={onReset}
+        />
         <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
           drag to zoom · double-click to reset
         </div>
