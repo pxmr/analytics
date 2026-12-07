@@ -1,4 +1,4 @@
-export type CountRow = { key: string; count: number };
+export type CountRow = { key: string; count: number; matched?: number };
 
 export type Meta = {
   range: { min: number; max: number };

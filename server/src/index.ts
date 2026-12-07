@@ -195,22 +195,51 @@ app.get("/api/audience/overview", (c) => {
     const bounces = depth.find((r) => Number(r.key) === 1)?.count ?? 0;
     const totalViews = depth.reduce((a, r) => a + Number(r.count) * Number(r.key), 0);
 
+    // `count` is the panel's own scope (its dimension's filter set aside) and
+    // drives the order; `matched` applies every filter, so it is the part of a
+    // row that the current selection covers.
     const group = (expr: string, by: "views" | "sessions", dim: string, limit = 12) => {
-      const w = whereFor(dim);
-      return q(
-        `select ${expr} as key, ${
-          by === "sessions" ? "count(distinct session)" : "count(*)"
-        } as count
-           from view where ts_ms >= ? and ts_ms <= ?${w.sql}
+      const agg = by === "sessions" ? "count(distinct session)" : "count(*)";
+      // Order ignores every inclusion, so the list never reorders when a value
+      // is selected; only exclusions shape it.
+      const base = {
+        sql: scopeSql + exclusionSql(exc).sql,
+        params: [...scopeParams, ...exclusionSql(exc).params],
+      };
+      const full = whereFor();
+
+      const rows = q(
+        `select ${expr} as key, ${agg} as count
+           from view where ts_ms >= ? and ts_ms <= ?${base.sql}
           group by 1 order by 2 desc limit ${limit}`,
         from,
         to,
-        ...w.params,
-      ).sort(byCount);
+        ...base.params,
+      );
+
+      const matched = q(
+        `select ${expr} as key, ${agg} as count
+           from view where ts_ms >= ? and ts_ms <= ?${full.sql}
+          group by 1`,
+        from,
+        to,
+        ...full.params,
+      );
+      const matches = new Map(matched.map((r) => [String(r.key), Number(r.count)]));
+
+      return rows
+        .map((r) => ({
+          key: String(r.key),
+          count: Number(r.count),
+          matched: matches.get(String(r.key)) ?? 0,
+        }))
+        .sort(byCount);
     };
 
     const dimTotal = (dim: string, by: "views" | "sessions") => {
-      const w = whereFor(dim);
+      const i = inclusionSql({}, dim);
+      const e = exclusionSql(exc, dim);
+      const w = { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
       return Number(
         q(
           `select ${by === "sessions" ? "count(distinct session)" : "count(*)"} as n

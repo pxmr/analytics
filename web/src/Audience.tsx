@@ -159,6 +159,12 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     return () => ro.disconnect();
   }, [expanded, legend.length]);
 
+  // The colour of the bar segment: the selected value's mark when there is
+  // exactly one, accent when several values are ORed together.
+  const picks = Object.values(included).flat();
+  const matchColour =
+    picks.length === 1 ? colorOf(picks[0], 0) : picks.length > 1 ? "#7dd3fc" : undefined;
+
   const t = overview?.totals;
 
   return (
@@ -334,6 +340,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.device ?? []}
             total={overview?.panelTotals?.device ?? 0}
             dim="device"
+            matchColour={matchColour}
             selected={included.device ?? []}
             onSelect={toggleInclude}
             icon={(k) => <DeviceIcon device={k} />}
@@ -343,6 +350,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.browser ?? []}
             total={overview?.panelTotals?.browser ?? 0}
             dim="browser"
+            matchColour={matchColour}
             selected={included.browser ?? []}
             onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={browserIcon(k)} />}
@@ -352,6 +360,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.os ?? []}
             total={overview?.panelTotals?.os ?? 0}
             dim="os"
+            matchColour={matchColour}
             selected={included.os ?? []}
             onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={osIcon(k)} />}
@@ -361,6 +370,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.country ?? []}
             total={overview?.panelTotals?.country ?? 0}
             dim="country"
+            matchColour={matchColour}
             selected={included.country ?? []}
             onSelect={toggleInclude}
             icon={(k) => <CountryIcon code={k} />}
@@ -386,6 +396,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             total={overview?.panelTotals?.referrer ?? 0}
             limit={8}
             dim="referrer"
+            matchColour={matchColour}
             selected={included.referrer ?? []}
             onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={referrerIcon(k)} />}
@@ -419,6 +430,7 @@ function Panel({
   dim,
   selected,
   onSelect,
+  matchColour,
 }: {
   title: string;
   rows: CountRow[];
@@ -428,6 +440,7 @@ function Panel({
   dim?: string;
   selected?: string[];
   onSelect?: (dim: string, value: string) => void;
+  matchColour?: string;
 }) {
   // A missing value is pinned last, so reserve the final row for it rather
   // than letting the limit cut it away.
@@ -447,8 +460,6 @@ function Panel({
         )}
         {shown.map((r) => {
           const active = dim ? (selected ?? []).includes(r.key) : false;
-          const filtering = (selected ?? []).length > 0;
-          const dimmed = filtering && !active;
           const Row = onSelect ? "button" : "div";
           return (
           <Row
@@ -456,14 +467,21 @@ function Panel({
             onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
             className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
               onSelect ? "hover:bg-panel-2" : ""
-            } ${active ? "text-accent" : ""} ${dimmed ? "opacity-40" : ""}`}
+            } ${active ? "text-accent" : ""}`}
           >
             <div
-              className={`absolute inset-y-[3px] left-0 rounded-sm ${
-                active ? "bg-accent/20" : "bg-line/60"
-              }`}
+              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
               style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
             />
+            {matchColour && (r.matched ?? 0) > 0 && (
+              <div
+                className="absolute inset-y-[3px] left-0 rounded-sm opacity-80"
+                style={{
+                  width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
+                  background: matchColour,
+                }}
+              />
+            )}
             {icon && (
               <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55 select-none">
                 {icon(r.key)}
