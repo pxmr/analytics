@@ -125,7 +125,24 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 py-3">
+      <div className="flex flex-wrap items-center gap-0.5 border-b border-line py-1.5">
+        {GROUPS.map((g) => (
+          <button
+            key={g.id}
+            onClick={() => {
+              setGroup(g.id);
+              setHidden(new Set());
+            }}
+            className={`rounded px-2 py-0.5 font-mono text-[12px] whitespace-nowrap transition-colors ${
+              group === g.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+            }`}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 py-2">
         {series?.series.map((s, i) => {
           const off = hidden.has(s.name);
           return (
@@ -150,33 +167,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         </span>
       </div>
 
-      <section className="rounded border border-line bg-panel">
-        <div className="flex flex-col md:flex-row">
-          <nav className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-line p-1 md:w-40 md:flex-col md:border-r md:border-b-0">
-            <div className="hidden px-2 py-1 font-mono text-[12px] tracking-widest text-faint uppercase md:block">
-              by
-            </div>
-            {GROUPS.map((g) => (
-              <button
-                key={g.id}
-                onClick={() => {
-                  setGroup(g.id);
-                  setHidden(new Set());
-                }}
-                className={`shrink-0 rounded px-2 py-1 text-left font-mono text-[12px] whitespace-nowrap transition-colors md:w-full ${
-                  group === g.id
-                    ? "bg-panel-2 text-fg"
-                    : "text-muted hover:bg-panel-2 hover:text-fg"
-                }`}
-              >
-                {g.label}
-              </button>
-            ))}
-          </nav>
-          <div className="min-w-0 flex-1 px-2 pt-2 pb-1">
-            <Chart data={series} hidden={hidden} onZoom={onZoom} onReset={onReset} />
-          </div>
-        </div>
+      <section className="mt-2 rounded border border-line bg-panel px-2 pt-2 pb-1">
+        <Chart data={series} hidden={hidden} onZoom={onZoom} onReset={onReset} />
       </section>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
