@@ -1,3 +1,4 @@
+import * as FLAGS from "country-flag-icons/react/3x2";
 import { Laptop, Monitor, Smartphone, Tablet, type LucideIcon } from "lucide-react";
 import { ICON_PATHS } from "./icons";
 
@@ -101,6 +102,20 @@ export function osIcon(os: string): string | undefined {
   if (key === "unknown") return "unknown";
   if (key.startsWith("windows")) return "windows";
   return SYSTEMS[key];
+}
+
+/** National flags are public-domain symbols, not marks. "??" stays a badge. */
+export function CountryIcon({ code, size = 14 }: { code: string; size?: number }) {
+  if (code === "??") return <BrandIcon name="unknown" size={size} />;
+  const Flag = (FLAGS as Record<string, React.ComponentType<{ className?: string }>>)[
+    code.toUpperCase()
+  ];
+  if (!Flag) return <BrandIcon name="unknown" size={size} />;
+  return (
+    <span className="inline-flex overflow-hidden rounded-[2px]" style={{ width: size, height: size }}>
+      <Flag className="h-full w-full object-cover" />
+    </span>
+  );
 }
 
 const DEVICES: Record<string, LucideIcon> = {

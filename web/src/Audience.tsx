@@ -10,7 +10,14 @@ import {
   type CountRow,
   type Exclusions,
 } from "./api";
-import { BrandIcon, DeviceIcon, browserIcon, osIcon, referrerIcon } from "./brands";
+import {
+  BrandIcon,
+  CountryIcon,
+  DeviceIcon,
+  browserIcon,
+  osIcon,
+  referrerIcon,
+} from "./brands";
 import { Chart } from "./Chart";
 
 const GROUPS: { id: AudienceGroup; label: string }[] = [
@@ -297,7 +304,12 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           icon={(k) => <BrandIcon name={browserIcon(k)} />}
         />
         <Panel title="os" rows={overview?.os ?? []} total={t?.sessions ?? 0} icon={(k) => <BrandIcon name={osIcon(k)} />} />
-        <Panel title="country" rows={overview?.country ?? []} total={t?.sessions ?? 0} />
+        <Panel
+          title="country"
+          rows={overview?.country ?? []}
+          total={t?.sessions ?? 0}
+          icon={(k) => <CountryIcon code={k} />}
+        />
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">

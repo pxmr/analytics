@@ -52,7 +52,9 @@ the marks themselves are trademarks of their respective owners and are used
 only for identification, with no endorsement implied.
 
 Device glyphs (phone, laptop, monitor, tablet) come from
-[Lucide](https://lucide.dev) (ISC).
+[Lucide](https://lucide.dev) (ISC). Country flags come from
+[country-flag-icons](https://github.com/catamphetamine/country-flag-icons) (MIT);
+national flags are public-domain symbols, not trademarks.
 
 Brands Simple Icons no longer ships (Windows, Edge, Bing, Yandex, Samsung
 Internet, Chromium) render a letter badge in their brand colour: our own
