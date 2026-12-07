@@ -104,6 +104,12 @@ function exclusionSql(byDim: Record<string, string[]>, skip?: string) {
   return { sql: parts.length ? " and " + parts.join(" and ") : "", params };
 }
 
+/** A missing value is not a category: rank it last however large it is. */
+const isUnknown = (key: string) => key === "??" || key.toLowerCase() === "unknown";
+
+const byCount = (a: { key: string; count: number }, b: { key: string; count: number }) =>
+  Number(isUnknown(a.key)) - Number(isUnknown(b.key)) || b.count - a.count;
+
 function audienceWindow(c: {
   req: { query: (k: string) => string | undefined; queries: (k: string) => string[] | undefined };
 }) {
@@ -197,12 +203,12 @@ app.get("/api/audience/overview", (c) => {
         pagesPerSession: sessions ? totalViews / sessions : 0,
       },
       paths,
-      referrers: group("coalesce(nullif(referrer_domain, ''), '(direct)')", "views"),
-      device: group("coalesce(device, 'unknown')", "sessions"),
-      browser: group("coalesce(browser, 'unknown')", "sessions"),
-      os: group("coalesce(os, 'unknown')", "sessions"),
-      country: group("coalesce(country, '??')", "sessions"),
-      language: group("coalesce(language, 'unknown')", "sessions"),
+      referrers: group("coalesce(nullif(referrer_domain, ''), '(direct)')", "views").sort(byCount),
+      device: group("coalesce(device, 'unknown')", "sessions").sort(byCount),
+      browser: group("coalesce(browser, 'unknown')", "sessions").sort(byCount),
+      os: group("coalesce(os, 'unknown')", "sessions").sort(byCount),
+      country: group("coalesce(country, '??')", "sessions").sort(byCount),
+      language: group("coalesce(language, 'unknown')", "sessions").sort(byCount),
       depth,
     };
   });
@@ -246,7 +252,9 @@ app.get("/api/audience/series", (c) => {
 
       // Every category gets its own line. Nothing is folded into an "other"
       // bucket and nothing is dropped, however long the tail is.
-      const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+      const ranked = [...totals.entries()].sort(
+        (a, b) => Number(isUnknown(a[0])) - Number(isUnknown(b[0])) || b[1] - a[1],
+      );
       const series = ranked.map(([name]) => {
         const values = x.map((t) => byKey.get(name)?.get(t) ?? 0);
         return { name, total: values.reduce((a, b) => a + b, 0), values };
