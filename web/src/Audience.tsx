@@ -160,10 +160,6 @@ export function Audience({ from, to, onZoom, onReset }: Props) {
         <Pages rows={overview?.paths ?? []} total={t?.views ?? 0} />
       </div>
 
-      <footer className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 font-mono text-[12px] text-faint">
-        <span>source: Umami export · unrom only</span>
-        <span className="ml-auto">times in your local zone</span>
-      </footer>
     </main>
   );
 }
