@@ -12,18 +12,27 @@ type Preset = (typeof PRESETS)[number]["id"] | "all" | "custom";
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [preset, setPreset] = useState<Preset>("7d");
+  const [preset, setPreset] = useState<Preset>("all");
   const [range, setRange] = useState({ from: Date.now() - 7 * 86400e3, to: Date.now() });
   const base = useRef<{ from: number; to: number; preset: Preset } | null>(null);
+  const touched = useRef(false);
 
   useEffect(() => {
     const ac = new AbortController();
-    api.meta(ac.signal).then(setMeta).catch(() => {});
+    api
+      .meta(ac.signal)
+      .then((m) => {
+        setMeta(m);
+        // The default window is the whole dataset, which only meta knows.
+        if (!touched.current) setRange({ from: m.range.min, to: m.range.max });
+      })
+      .catch(() => {});
     return () => ac.abort();
   }, []);
 
   const apply = (id: (typeof PRESETS)[number]["id"]) => {
     const p = PRESETS.find((x) => x.id === id)!;
+    touched.current = true;
     const to = Date.now();
     base.current = null;
     setPreset(id);
@@ -47,6 +56,7 @@ export default function App() {
   const setTime = (id: (typeof PRESETS)[number]["id"] | "all") => {
     if (id === "all") {
       if (!meta) return;
+      touched.current = true;
       base.current = null;
       setPreset("all");
       setRange({ from: meta.range.min, to: meta.range.max });
