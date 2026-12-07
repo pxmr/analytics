@@ -67,6 +67,9 @@ const AUD_GROUPS: Record<string, string> = {
   path: "path",
   screen: "coalesce(screen, 'unknown')",
   query: "coalesce(nullif(query, ''), '(none)')",
+  city: "coalesce(nullif(city, ''), 'unknown')",
+  region: "coalesce(nullif(region, ''), 'unknown')",
+  referrer_path: "coalesce(nullif(referrer_path, ''), '(direct)')",
 };
 
 /** exclude=device:mobile — an exclusion applies to every dimension and panel,
@@ -128,7 +131,8 @@ app.get("/api/audience/overview", (c) => {
 
   const body = memo(`aud:${where}:${params.join(",")}:${key}:${from}:${to}`, () => {
     const totals = q(
-      `select count(*) as views, count(distinct session) as sessions
+      `select count(*) as views, count(distinct session) as sessions,
+              count(distinct visit_id) as visits
          from view where ts_ms >= ? and ts_ms <= ?${where}`,
       from,
       to,
@@ -187,6 +191,7 @@ app.get("/api/audience/overview", (c) => {
       totals: {
         views: Number(totals.views),
         sessions,
+        visits: Number(totals.visits),
         bounces: Number(bounces),
         pagesPerSession: sessions ? totalViews / sessions : 0,
       },
@@ -293,10 +298,23 @@ app.get("/api/audience/series", (c) => {
       ...params,
     );
 
+    // Visits start once, like sessions, so their series sums to the KPI too.
+    const visitStarts = q(
+      `select (start / ${step}) * ${step} as bucket, count(*) as count from (
+         select visit_id, min(ts_ms) as start from view
+          where ts_ms >= ? and ts_ms <= ?${where} group by 1
+       ) group by 1 order by 1`,
+      from,
+      to,
+      ...params,
+    );
+
     const views = new Map<number, number>();
     const sessions = new Map<number, number>();
+    const visits = new Map<number, number>();
     for (const r of rows) views.set(Math.floor(Number(r.bucket) / 1000), Number(r.count));
     for (const r of starts) sessions.set(Math.floor(Number(r.bucket) / 1000), Number(r.count));
+    for (const r of visitStarts) visits.set(Math.floor(Number(r.bucket) / 1000), Number(r.count));
 
     return {
       from,
@@ -314,6 +332,11 @@ app.get("/api/audience/series", (c) => {
           name: "sessions",
           total: [...sessions.values()].reduce((a, b) => a + b, 0),
           values: x.map((t) => sessions.get(t) ?? 0),
+        },
+        {
+          name: "visits",
+          total: [...visits.values()].reduce((a, b) => a + b, 0),
+          values: x.map((t) => visits.get(t) ?? 0),
         },
       ],
     };

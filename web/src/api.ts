@@ -15,7 +15,7 @@ export type AudienceOverview = {
   to: number;
   interval: string;
   step: number;
-  totals: { views: number; sessions: number; bounces: number; pagesPerSession: number };
+  totals: { views: number; sessions: number; visits: number; bounces: number; pagesPerSession: number };
   paths: { key: string; title: string | null; count: number }[];
   referrers: CountRow[];
   device: CountRow[];
@@ -47,7 +47,10 @@ export type AudienceGroup =
   | "referrer"
   | "path"
   | "screen"
-  | "query";
+  | "query"
+  | "city"
+  | "region"
+  | "referrer_path";
 
 async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });

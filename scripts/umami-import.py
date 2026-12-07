@@ -32,7 +32,7 @@ CREATE TABLE view (
   referrer_domain TEXT,
   referrer_path   TEXT,
   session         TEXT,
-  visit           TEXT,
+  visit_id        TEXT,
   device          TEXT,
   browser         TEXT,
   os              TEXT,
@@ -102,7 +102,7 @@ def main() -> None:
 
     conn.executemany(
         "INSERT INTO view (ts_ms, service, path, query, title, referrer_domain, "
-        "referrer_path, session, visit, device, browser, os, screen, language, "
+        "referrer_path, session, visit_id, device, browser, os, screen, language, "
         "country, region, city, distinct_id) VALUES (" + ",".join("?" * 18) + ")",
         rows,
     )

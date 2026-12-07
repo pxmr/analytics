@@ -23,6 +23,9 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "path", label: "page" },
   { id: "screen", label: "screen" },
   { id: "query", label: "query string" },
+  { id: "city", label: "city" },
+  { id: "region", label: "region" },
+  { id: "referrer_path", label: "referrer path" },
 ];
 
 const day = (ms: number) =>
@@ -151,9 +154,10 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         <span>{overview?.interval ?? "…"} buckets</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-px border-b border-line bg-line md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px border-b border-line bg-line md:grid-cols-5">
         <Kpi label="pageviews" value={fmt(t?.views ?? 0)} />
         <Kpi label="sessions" value={fmt(t?.sessions ?? 0)} hint="distinct visitors" />
+        <Kpi label="visits" value={fmt(t?.visits ?? 0)} hint="distinct visit ids" />
         <Kpi label="pages / session" value={(t?.pagesPerSession ?? 0).toFixed(2)} />
         <Kpi
           label="bounce"
