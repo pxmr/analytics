@@ -29,7 +29,7 @@ export type AudienceSeries = SeriesData & {
   from: number;
   to: number;
   group?: AudienceGroup;
-  categories?: number;
+  categories?: { key: string; count: number }[];
   interval: string;
   step: number;
 };

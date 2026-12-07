@@ -73,32 +73,31 @@ const AUD_GROUPS: Record<string, string> = {
  *  not just to the line it was clicked on. */
 function exclusionsOf(c: { req: { queries: (k: string) => string[] | undefined } }) {
   const raw = c.req.queries("exclude") ?? [];
-  const byDim = new Map<string, Set<string>>();
+  const byDim: Record<string, string[]> = {};
   for (const item of raw) {
     const i = item.indexOf(":");
     if (i < 1) continue;
     const dim = item.slice(0, i);
     const value = item.slice(i + 1);
     if (!AUD_GROUPS[dim] || value === "") continue;
-    if (!byDim.has(dim)) byDim.set(dim, new Set());
-    byDim.get(dim)!.add(value);
+    byDim[dim] = [...new Set([...(byDim[dim] ?? []), value])];
   }
+  for (const dim of Object.keys(byDim)) byDim[dim].sort();
+  return { byDim, key: Object.keys(byDim).sort().map((d) => `${d}!=${byDim[d].join(",")}`).join("|") || "-" };
+}
 
+/** SQL for every exclusion except, optionally, the dimension being drawn. */
+function exclusionSql(byDim: Record<string, string[]>, skip?: string) {
   const parts: string[] = [];
   const params: string[] = [];
-  const key: string[] = [];
-  for (const dim of [...byDim.keys()].sort()) {
-    const values = [...byDim.get(dim)!].sort();
+  for (const dim of Object.keys(byDim).sort()) {
+    if (dim === skip) continue;
+    const values = byDim[dim];
+    if (!values.length) continue;
     parts.push(`${AUD_GROUPS[dim]} NOT IN (${values.map(() => "?").join(",")})`);
     params.push(...values);
-    key.push(`${dim}!=${values.join(",")}`);
   }
-
-  return {
-    sql: parts.length ? " and " + parts.join(" and ") : "",
-    params,
-    key: key.join("|") || "-",
-  };
+  return { sql: parts.length ? " and " + parts.join(" and ") : "", params };
 }
 
 function audienceWindow(c: {
@@ -107,16 +106,21 @@ function audienceWindow(c: {
   const { from, to } = windowOf(c);
   const service = c.req.query("service");
   const scoped = service && service !== "all";
-  const excluded = exclusionsOf(c);
+  const scopeSql = scoped ? " and service = ?" : "";
+  const scopeParams = scoped ? [service as string] : [];
+  const { byDim, key } = exclusionsOf(c);
+  const excluded = exclusionSql(byDim);
   return {
     from,
     to,
-    where: (scoped ? " and service = ?" : "") + excluded.sql,
-    params: [...(scoped ? [service as string] : []), ...excluded.params],
-    key: excluded.key,
+    scopeSql,
+    scopeParams,
+    where: scopeSql + excluded.sql,
+    params: [...scopeParams, ...excluded.params],
+    key,
+    byDim,
   };
 }
-
 
 app.get("/api/audience/overview", (c) => {
   const { from, to, where, params, key } = audienceWindow(c);
@@ -201,7 +205,7 @@ app.get("/api/audience/overview", (c) => {
 });
 
 app.get("/api/audience/series", (c) => {
-  const { from, to, where, params, key } = audienceWindow(c);
+  const { from, to, where, params, key, byDim, scopeSql, scopeParams } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
   const groupParam = c.req.query("group") ?? "none";
   const group = AUD_GROUPS[groupParam] ? groupParam : "none";
@@ -242,7 +246,30 @@ app.get("/api/audience/series", (c) => {
         return { name, total: values.reduce((a, b) => a + b, 0), values };
       });
 
-      return { from, to, group, categories: ranked.length, interval: label, step, x, series };
+      // Counts for the legend, ignoring the exclusion of this dimension itself
+      // and honouring every other one, so an excluded chip can still show what
+      // it would contribute and be re-enabled.
+      const self = exclusionSql(byDim, group);
+      const all = q(
+        `select ${AUD_GROUPS[group]} as key, count(*) as count
+           from view where ts_ms >= ? and ts_ms <= ?${scopeSql}${self.sql}
+          group by 1 order by 2 desc`,
+        from,
+        to,
+        ...scopeParams,
+        ...self.params,
+      );
+
+      return {
+        from,
+        to,
+        group,
+        categories: all.map((r) => ({ key: String(r.key), count: Number(r.count) })),
+        interval: label,
+        step,
+        x,
+        series,
+      };
     }
 
     const rows = q(

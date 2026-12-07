@@ -44,6 +44,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const [overview, setOverview] = useState<AudienceOverview | null>(null);
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [excluded, setExcluded] = useState<Exclusions>({});
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [group, setGroup] = useState<AudienceGroup>("none");
 
   const excludedKey = JSON.stringify(excluded);
@@ -64,24 +65,42 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to, group, excludedKey]);
 
-  /** A chip is an exclusion, not a hidden line: it applies to every dimension
-   *  and panel until it is removed. */
-  const toggle = (dim: string, value: string) =>
+  /** A grouped chip is an exclusion applied to every query; the ungrouped
+   *  views/sessions chips only hide their own line. */
+  const toggle = (name: string) => {
+    if (group === "none") {
+      setHidden((h) => {
+        const next = new Set(h);
+        next.has(name) ? next.delete(name) : next.add(name);
+        return next;
+      });
+      return;
+    }
     setExcluded((prev) => {
       const next: Exclusions = { ...prev };
-      const values = new Set(next[dim] ?? []);
-      values.has(value) ? values.delete(value) : values.add(value);
-      if (values.size === 0) delete next[dim];
-      else next[dim] = [...values];
+      const values = new Set(next[group] ?? []);
+      values.has(name) ? values.delete(name) : values.add(name);
+      if (values.size === 0) delete next[group];
+      else next[group] = [...values];
       return next;
     });
+  };
 
-  const legendNames = (() => {
-    const names = (series?.series ?? []).map((s) => s.name);
-    for (const name of excluded[group] ?? []) {
-      if (!names.includes(name)) names.push(name);
+  const legend: { name: string; count: number; off: boolean }[] = (() => {
+    if (!series) return [];
+    if (group === "none") {
+      return series.series.map((s) => ({ name: s.name, count: s.total, off: hidden.has(s.name) }));
     }
-    return names;
+    const cats = series.categories ?? series.series.map((s) => ({ key: s.name, count: s.total }));
+    const listed = new Set(cats.map((c) => c.key));
+    for (const name of excluded[group] ?? []) {
+      if (!listed.has(name)) cats.push({ key: name, count: 0 });
+    }
+    return cats.map((c) => ({
+      name: c.key,
+      count: c.count,
+      off: (excluded[group] ?? []).includes(c.key),
+    }));
   })();
 
   const t = overview?.totals;
@@ -158,37 +177,29 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       </div>
 
       <div className="flex max-h-[104px] flex-wrap items-center gap-1.5 overflow-y-auto py-2">
-        {legendNames.map((name, i) => {
-          const off = (excluded[group] ?? []).includes(name);
-          const entry = series?.series.find((s) => s.name === name);
-          return (
-            <button
-              key={name}
-              onClick={() => toggle(group, name)}
-              className={`flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
-                off ? "border-line text-faint" : "border-line-2 bg-panel-2 text-fg"
-              }`}
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: off ? "#3a3a42" : colorOf(name, i) }}
-              />
-              {name}
-              {off ? (
-                <span className="text-faint">excluded</span>
-              ) : (
-                entry && <span className="text-faint">{fmt(entry.total)}</span>
-              )}
-            </button>
-          );
-        })}
+        {legend.map(({ name, count, off }, i) => (
+          <button
+            key={name}
+            onClick={() => toggle(name)}
+            className={`flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
+              off ? "border-line text-faint" : "border-line-2 bg-panel-2 text-fg"
+            }`}
+          >
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ background: off ? "#3a3a42" : colorOf(name, i) }}
+            />
+            {name}
+            <span className="text-faint">{fmt(count)}</span>
+          </button>
+        ))}
         <span className="ml-auto font-mono text-[12px] text-faint">
           drag to zoom · double-click to reset
         </span>
       </div>
 
       <section className="mt-2 rounded border border-line bg-panel px-2 pt-2 pb-1">
-        <Chart data={series} onZoom={onZoom} onReset={onReset} />
+        <Chart data={series} hidden={hidden} onZoom={onZoom} onReset={onReset} />
       </section>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
