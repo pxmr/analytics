@@ -36,7 +36,7 @@ and builds a disposable projection from it. It is the path to server scope
 - The chart is the filter: zoom or brush a range and the panels and the KPI
   reset to it. Double-click to go back.
 - The query line states exactly what is on screen, e.g.
-  `pageviews · service: unrom · by country · humans with javascript · 7d · 6h`.
+  `pageviews · service: unrom · by country · 7d · 6h`.
 - KPIs: pageviews, sessions, pages per session, bounce (single-page sessions).
 - Panels: device, browser, OS, country, referrer, session depth, and pages with
   their titles.

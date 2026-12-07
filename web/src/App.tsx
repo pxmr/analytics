@@ -48,10 +48,7 @@ export default function App() {
     <div className="min-h-full">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-[1440px] items-center gap-6 px-5 py-3">
-          <div className="flex items-baseline gap-3">
-            <span className="text-[15px] font-semibold tracking-tight">analytics</span>
-            <span className="font-mono text-[12px] text-faint">read-only · unrom</span>
-          </div>
+          <span className="text-[15px] font-semibold tracking-tight">analytics</span>
 
           <div className="ml-auto flex items-center gap-1">
             {PRESETS.map((p) => (

@@ -89,8 +89,6 @@ export function Audience({ from, to, onZoom, onReset }: Props) {
           </select>
         </label>
         <span className="text-faint">·</span>
-        <span>humans with javascript</span>
-        <span className="text-faint">·</span>
         <span>
           {day(from)} → {day(to)}
         </span>
