@@ -76,23 +76,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         <span className="text-faint">·</span>
         <span>service: unrom</span>
         <span className="text-faint">·</span>
-        <label className="flex items-center gap-1">
-          <span className="text-faint">by</span>
-          <select
-            value={group}
-            onChange={(e) => {
-              setGroup(e.target.value as AudienceGroup);
-              setHidden(new Set());
-            }}
-            className="cursor-pointer appearance-none rounded bg-panel-2 px-1.5 py-0.5 text-fg outline-none hover:bg-line-2"
-          >
-            {GROUPS.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <span className="text-faint">by</span>
+        <span className="text-fg">{GROUPS.find((g) => g.id === group)?.label}</span>
         <span className="text-faint">·</span>
         <span>
           {day(from)} → {day(to)}
@@ -165,8 +150,33 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         </span>
       </div>
 
-      <section className="rounded border border-line bg-panel px-2 pt-2 pb-1">
-        <Chart data={series} hidden={hidden} onZoom={onZoom} onReset={onReset} />
+      <section className="rounded border border-line bg-panel">
+        <div className="flex flex-col md:flex-row">
+          <nav className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-line p-1 md:w-40 md:flex-col md:border-r md:border-b-0">
+            <div className="hidden px-2 py-1 font-mono text-[12px] tracking-widest text-faint uppercase md:block">
+              by
+            </div>
+            {GROUPS.map((g) => (
+              <button
+                key={g.id}
+                onClick={() => {
+                  setGroup(g.id);
+                  setHidden(new Set());
+                }}
+                className={`shrink-0 rounded px-2 py-1 text-left font-mono text-[12px] whitespace-nowrap transition-colors md:w-full ${
+                  group === g.id
+                    ? "bg-panel-2 text-fg"
+                    : "text-muted hover:bg-panel-2 hover:text-fg"
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </nav>
+          <div className="min-w-0 flex-1 px-2 pt-2 pb-1">
+            <Chart data={series} hidden={hidden} onZoom={onZoom} onReset={onReset} />
+          </div>
+        </div>
       </section>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
