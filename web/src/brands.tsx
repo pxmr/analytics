@@ -18,7 +18,6 @@ const COLOURS: Record<string, string> = {
   perplexity: "#1fb8cd",
   openai: "#412991",
   x: "#e7e9ea",
-  samsung: "#1428a0",
   opera: "#ff1b2d",
   safari: "#006cff",
   firefox: "#ff7139",
@@ -44,7 +43,7 @@ const BADGES: Record<string, { letter: string; colour: string }> = {
   edge: { letter: "e", colour: "#0aa1a1" },
   bing: { letter: "b", colour: "#008373" },
   yandex: { letter: "Y", colour: "#fc3f1d" },
-  samsung: { letter: "S", colour: "#1428a0" },
+  samsunginternet: { letter: "S", colour: "#1428a0" },
   chromium: { letter: "C", colour: "#2674f4" },
   unknown: { letter: "?", colour: "#3f3f46" },
 };
@@ -69,7 +68,7 @@ const BROWSERS: Record<string, string> = {
   ios: "safari",
   "edge-chromium": "edge",
   yandexbrowser: "yandex",
-  samsung: "samsung",
+  samsung: "samsunginternet",
   "chromium-webview": "chromium",
 };
 
