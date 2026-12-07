@@ -75,8 +75,17 @@ const AUD_GROUPS: Record<string, string> = {
 
 /** exclude=device:mobile — an exclusion applies to every dimension and panel,
  *  not just to the line it was clicked on. */
-function exclusionsOf(c: { req: { queries: (k: string) => string[] | undefined } }) {
-  const raw = c.req.queries("exclude") ?? [];
+/** A missing value is not a category: rank it last however large it is. */
+const isUnknown = (key: string) => key === "??" || key.toLowerCase() === "unknown";
+
+const byCount = (a: { key: string; count: number }, b: { key: string; count: number }) =>
+  Number(isUnknown(a.key)) - Number(isUnknown(b.key)) || b.count - a.count;
+
+function byDimOf(
+  c: { req: { queries: (k: string) => string[] | undefined } },
+  param: string,
+): Record<string, string[]> {
+  const raw = c.req.queries(param) ?? [];
   const byDim: Record<string, string[]> = {};
   for (const item of raw) {
     const i = item.indexOf(":");
@@ -87,10 +96,30 @@ function exclusionsOf(c: { req: { queries: (k: string) => string[] | undefined }
     byDim[dim] = [...new Set([...(byDim[dim] ?? []), value])];
   }
   for (const dim of Object.keys(byDim)) byDim[dim].sort();
-  return { byDim, key: Object.keys(byDim).sort().map((d) => `${d}!=${byDim[d].join(",")}`).join("|") || "-" };
+  return byDim;
 }
 
-/** SQL for every exclusion except, optionally, the dimension being drawn. */
+const dimKey = (byDim: Record<string, string[]>, join: string) =>
+  Object.keys(byDim)
+    .sort()
+    .map((d) => `${d}${join}${byDim[d].join(",")}`)
+    .join("|") || "-";
+
+/** include=device:mobile — positive selection; AND across dims, OR within one. */
+function inclusionSql(byDim: Record<string, string[]>, skip?: string) {
+  const parts: string[] = [];
+  const params: string[] = [];
+  for (const dim of Object.keys(byDim).sort()) {
+    if (dim === skip) continue;
+    const values = byDim[dim];
+    if (!values.length) continue;
+    parts.push(`${AUD_GROUPS[dim]} IN (${values.map(() => "?").join(",")})`);
+    params.push(...values);
+  }
+  return { sql: parts.length ? " and " + parts.join(" and ") : "", params };
+}
+
+/** exclude=device:mobile — negative selection, applied the same way. */
 function exclusionSql(byDim: Record<string, string[]>, skip?: string) {
   const parts: string[] = [];
   const params: string[] = [];
@@ -104,12 +133,6 @@ function exclusionSql(byDim: Record<string, string[]>, skip?: string) {
   return { sql: parts.length ? " and " + parts.join(" and ") : "", params };
 }
 
-/** A missing value is not a category: rank it last however large it is. */
-const isUnknown = (key: string) => key === "??" || key.toLowerCase() === "unknown";
-
-const byCount = (a: { key: string; count: number }, b: { key: string; count: number }) =>
-  Number(isUnknown(a.key)) - Number(isUnknown(b.key)) || b.count - a.count;
-
 function audienceWindow(c: {
   req: { query: (k: string) => string | undefined; queries: (k: string) => string[] | undefined };
 }) {
@@ -118,76 +141,109 @@ function audienceWindow(c: {
   const scoped = service && service !== "all";
   const scopeSql = scoped ? " and service = ?" : "";
   const scopeParams = scoped ? [service as string] : [];
-  const { byDim, key } = exclusionsOf(c);
-  const excluded = exclusionSql(byDim);
+  const inc = byDimOf(c, "include");
+  const exc = byDimOf(c, "exclude");
+  const included = inclusionSql(inc);
+  const excluded = exclusionSql(exc);
   return {
     from,
     to,
     scopeSql,
     scopeParams,
-    where: scopeSql + excluded.sql,
-    params: [...scopeParams, ...excluded.params],
-    key,
-    byDim,
+    where: scopeSql + included.sql + excluded.sql,
+    params: [...scopeParams, ...included.params, ...excluded.params],
+    key: `i:${dimKey(inc, "=")};e:${dimKey(exc, "!=")}`,
+    inc,
+    exc,
   };
 }
 
 app.get("/api/audience/overview", (c) => {
-  const { from, to, where, params, key } = audienceWindow(c);
+  const { from, to, scopeSql, scopeParams, key, inc, exc } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
 
-  const body = memo(`aud:${where}:${params.join(",")}:${key}:${from}:${to}`, () => {
+  // A panel ignores the include/exclude of its own dimension, so an active
+  // selection can still be widened from the panel it came from.
+  const whereFor = (skip?: string) => {
+    const i = inclusionSql(inc, skip);
+    const e = exclusionSql(exc, skip);
+    return { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
+  };
+
+  const body = memo(`aud:${key}:${from}:${to}`, () => {
+    const all = whereFor();
     const totals = q(
       `select count(*) as views, count(distinct session) as sessions,
               count(distinct visit_id) as visits
-         from view where ts_ms >= ? and ts_ms <= ?${where}`,
+         from view where ts_ms >= ? and ts_ms <= ?${all.sql}`,
       from,
       to,
-      ...params,
+      ...all.params,
     )[0];
 
     const depth = q(
       `select n as key, count(*) as count from (
          select session, count(*) as n from view
-          where ts_ms >= ? and ts_ms <= ?${where} group by 1
+          where ts_ms >= ? and ts_ms <= ?${all.sql} group by 1
        ) group by 1 order by 1`,
       from,
       to,
-      ...params,
+      ...all.params,
     );
 
     const sessions = Number(totals.sessions) || 0;
     const bounces = depth.find((r) => Number(r.key) === 1)?.count ?? 0;
     const totalViews = depth.reduce((a, r) => a + Number(r.count) * Number(r.key), 0);
 
-    // View-scoped dimensions count rows; session-scoped ones count visits, so
-    // a panel's percentages add up against the total it is shown with.
-    const group = (expr: string, by: "views" | "sessions", limit = 12) =>
-      q(
+    const group = (expr: string, by: "views" | "sessions", dim: string, limit = 12) => {
+      const w = whereFor(dim);
+      return q(
         `select ${expr} as key, ${
           by === "sessions" ? "count(distinct session)" : "count(*)"
         } as count
-           from view where ts_ms >= ? and ts_ms <= ?${where}
+           from view where ts_ms >= ? and ts_ms <= ?${w.sql}
           group by 1 order by 2 desc limit ${limit}`,
         from,
         to,
-        ...params,
+        ...w.params,
+      ).sort(byCount);
+    };
+
+    const dimTotal = (dim: string, by: "views" | "sessions") => {
+      const w = whereFor(dim);
+      return Number(
+        q(
+          `select ${by === "sessions" ? "count(distinct session)" : "count(*)"} as n
+             from view where ts_ms >= ? and ts_ms <= ?${w.sql}`,
+          from,
+          to,
+          ...w.params,
+        )[0].n,
       );
+    };
+
+    const panelTotals = {
+      device: dimTotal("device", "sessions"),
+      browser: dimTotal("browser", "sessions"),
+      os: dimTotal("os", "sessions"),
+      country: dimTotal("country", "sessions"),
+      referrer: dimTotal("referrer", "views"),
+    };
 
     const paths = q(
-      `select v.path as key,
+      `select path as key,
               (select x.title from view x
                 where x.path = v.path and x.ts_ms >= ? and x.ts_ms <= ?
                   and x.title is not null
                 order by x.ts_ms desc limit 1) as title,
               count(*) as count
-         from view v where v.ts_ms >= ? and v.ts_ms <= ?${where.replace("service", "v.service")}
+         from view v where v.ts_ms >= ? and v.ts_ms <= ?${all.sql.replace(/view\./g, "v.")}
         group by 1 order by 3 desc limit 30`,
       from,
       to,
       from,
       to,
-      ...params,
+      ...all.params,
     );
 
     return {
@@ -203,12 +259,13 @@ app.get("/api/audience/overview", (c) => {
         pagesPerSession: sessions ? totalViews / sessions : 0,
       },
       paths,
-      referrers: group("coalesce(nullif(referrer_domain, ''), '(direct)')", "views").sort(byCount),
-      device: group("coalesce(device, 'unknown')", "sessions").sort(byCount),
-      browser: group("coalesce(browser, 'unknown')", "sessions").sort(byCount),
-      os: group("coalesce(os, 'unknown')", "sessions").sort(byCount),
-      country: group("coalesce(country, '??')", "sessions").sort(byCount),
-      language: group("coalesce(language, 'unknown')", "sessions").sort(byCount),
+      panelTotals,
+      referrers: group("coalesce(nullif(referrer_domain, ''), '(direct)')", "views", "referrer"),
+      device: group("coalesce(device, 'unknown')", "sessions", "device"),
+      browser: group("coalesce(browser, 'unknown')", "sessions", "browser"),
+      os: group("coalesce(os, 'unknown')", "sessions", "os"),
+      country: group("coalesce(country, '??')", "sessions", "country"),
+      language: group("coalesce(language, 'unknown')", "sessions", "language"),
       depth,
     };
   });
@@ -217,7 +274,7 @@ app.get("/api/audience/overview", (c) => {
 });
 
 app.get("/api/audience/series", (c) => {
-  const { from, to, where, params, key, byDim, scopeSql, scopeParams } = audienceWindow(c);
+  const { from, to, where, params, key, inc, exc, scopeSql, scopeParams } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
   const groupParam = c.req.query("group") ?? "none";
   const group = AUD_GROUPS[groupParam] ? groupParam : "none";
@@ -263,15 +320,19 @@ app.get("/api/audience/series", (c) => {
       // Counts for the legend, ignoring the exclusion of this dimension itself
       // and honouring every other one, so an excluded chip can still show what
       // it would contribute and be re-enabled.
-      const self = exclusionSql(byDim, group);
+      // The chip list for this dimension ignores its own include/exclude, so an
+      // active selection can still be widened or removed.
+      const self = inclusionSql(inc, group);
+      const selfEx = exclusionSql(exc, group);
       const all = q(
         `select ${AUD_GROUPS[group]} as key, count(*) as count
-           from view where ts_ms >= ? and ts_ms <= ?${scopeSql}${self.sql}
+           from view where ts_ms >= ? and ts_ms <= ?${scopeSql}${self.sql}${selfEx.sql}
           group by 1 order by 2 desc`,
         from,
         to,
         ...scopeParams,
         ...self.params,
+        ...selfEx.params,
       );
 
       return {

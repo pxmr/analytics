@@ -9,6 +9,7 @@ import {
   type AudienceSeries,
   type CountRow,
   type Exclusions,
+  type Inclusions,
 } from "./api";
 import {
   BrandIcon,
@@ -53,6 +54,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const [overview, setOverview] = useState<AudienceOverview | null>(null);
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [excluded, setExcluded] = useState<Exclusions>({});
+  const [included, setIncluded] = useState<Inclusions>({});
   const [group, setGroup] = useState<AudienceGroup>("none");
   const [stacked, setStacked] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -60,12 +62,13 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const legendRef = useRef<HTMLDivElement>(null);
 
   const excludedKey = JSON.stringify(excluded);
+  const includedKey = JSON.stringify(included);
 
   useEffect(() => {
     const ac = new AbortController();
     Promise.all([
-      api.audienceOverview(from, to, excluded, ac.signal),
-      api.audienceSeries(from, to, group, excluded, ac.signal),
+      api.audienceOverview(from, to, included, excluded, ac.signal),
+      api.audienceSeries(from, to, group, included, excluded, ac.signal),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -75,7 +78,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     return () => ac.abort();
     // excluded is serialised: its identity changes on every toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, group, excludedKey]);
+  }, [from, to, group, excludedKey, includedKey]);
 
   /** Every clickable chip is an exclusion applied to the whole query. In the
    *  ungrouped view the chips are metrics, not values, so they do not toggle. */
@@ -90,6 +93,19 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       return next;
     });
   };
+
+  const toggleInclude = (dim: string, value: string) =>
+    setIncluded((prev) => {
+      const next: Inclusions = { ...prev };
+      const values = new Set(next[dim] ?? []);
+      values.has(value) ? values.delete(value) : values.add(value);
+      if (values.size === 0) delete next[dim];
+      else next[dim] = [...values];
+      return next;
+    });
+
+  const clearIncludes = () => setIncluded({});
+  const hasIncludes = Object.keys(included).length > 0;
 
   const legend: { name: string; count: number; off: boolean }[] = (() => {
     if (!series) return [];
@@ -187,6 +203,24 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
                 stacked
               </button>
             </span>
+          )}
+          {Object.entries(included).flatMap(([dim, values]) =>
+            values.map((v) => (
+              <button
+                key={`${dim}:${v}`}
+                onClick={() => toggleInclude(dim, v)}
+                title="remove filter"
+                className="ml-1 flex items-center gap-1 rounded bg-accent/15 px-1.5 py-0.5 text-accent hover:bg-accent/25"
+              >
+                {dim}={v}
+                <span className="text-accent/70">×</span>
+              </button>
+            )),
+          )}
+          {hasIncludes && (
+            <button onClick={clearIncludes} className="ml-1 text-faint hover:text-fg">
+              clear filters
+            </button>
           )}
         </div>
       </div>
@@ -298,25 +332,37 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           <Panel
             title="device"
             rows={overview?.device ?? []}
-            total={t?.sessions ?? 0}
+            total={overview?.panelTotals?.device ?? 0}
+            dim="device"
+            selected={included.device ?? []}
+            onSelect={toggleInclude}
             icon={(k) => <DeviceIcon device={k} />}
           />
           <Panel
             title="browser"
             rows={overview?.browser ?? []}
-            total={t?.sessions ?? 0}
+            total={overview?.panelTotals?.browser ?? 0}
+            dim="browser"
+            selected={included.browser ?? []}
+            onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={browserIcon(k)} />}
           />
           <Panel
             title="os"
             rows={overview?.os ?? []}
-            total={t?.sessions ?? 0}
+            total={overview?.panelTotals?.os ?? 0}
+            dim="os"
+            selected={included.os ?? []}
+            onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={osIcon(k)} />}
           />
           <Panel
             title="country"
             rows={overview?.country ?? []}
-            total={t?.sessions ?? 0}
+            total={overview?.panelTotals?.country ?? 0}
+            dim="country"
+            selected={included.country ?? []}
+            onSelect={toggleInclude}
             icon={(k) => <CountryIcon code={k} />}
           />
           <Panel
@@ -337,8 +383,11 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           <Panel
             title="referrer"
             rows={overview?.referrers ?? []}
-            total={t?.views ?? 0}
+            total={overview?.panelTotals?.referrer ?? 0}
             limit={8}
+            dim="referrer"
+            selected={included.referrer ?? []}
+            onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={referrerIcon(k)} />}
           />
           <div className="xl:col-span-2">
@@ -367,12 +416,18 @@ function Panel({
   total,
   limit = 10,
   icon,
+  dim,
+  selected,
+  onSelect,
 }: {
   title: string;
   rows: CountRow[];
   total: number;
   limit?: number;
   icon?: (key: string) => ReactNode;
+  dim?: string;
+  selected?: string[];
+  onSelect?: (dim: string, value: string) => void;
 }) {
   // A missing value is pinned last, so reserve the final row for it rather
   // than letting the limit cut it away.
@@ -390,10 +445,21 @@ function Panel({
         {shown.length === 0 && (
           <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
         )}
-        {shown.map((r) => (
-          <div key={r.key} className="relative flex items-center gap-2 py-[3px]">
+        {shown.map((r) => {
+          const active = dim ? (selected ?? []).includes(r.key) : false;
+          const Row = onSelect ? "button" : "div";
+          return (
+          <Row
+            key={r.key}
+            onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
+            className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
+              onSelect ? "hover:bg-panel-2" : ""
+            } ${active ? "text-accent" : ""}`}
+          >
             <div
-              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
+              className={`absolute inset-y-[3px] left-0 rounded-sm ${
+                active ? "bg-accent/20" : "bg-line/60"
+              }`}
               style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
             />
             {icon && (
@@ -410,8 +476,9 @@ function Panel({
             <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
               {pct(r.count, total)}
             </span>
-          </div>
-        ))}
+          </Row>
+          );
+        })}
       </div>
     </section>
   );

@@ -17,6 +17,7 @@ export type AudienceOverview = {
   step: number;
   totals: { views: number; sessions: number; visits: number; bounces: number; pagesPerSession: number };
   paths: { key: string; title: string | null; count: number }[];
+  panelTotals: Record<string, number>;
   referrers: CountRow[];
   device: CountRow[];
   browser: CountRow[];
@@ -36,6 +37,7 @@ export type AudienceSeries = SeriesData & {
 };
 
 export type Exclusions = Record<string, string[]>;
+export type Inclusions = Record<string, string[]>;
 
 export type AudienceGroup =
   | "none"
@@ -62,24 +64,34 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 const qs = (from: number, to: number) =>
   `from=${Math.round(from)}&to=${Math.round(to)}`;
 
-const exqs = (excluded: Exclusions) =>
-  Object.entries(excluded)
-    .flatMap(([dim, values]) => values.map((v) => `&exclude=${dim}:${encodeURIComponent(v)}`))
+const fqs2 = (param: "include" | "exclude", map: Record<string, string[]>) =>
+  Object.entries(map)
+    .flatMap(([dim, values]) => values.map((v) => `&${param}=${dim}:${encodeURIComponent(v)}`))
     .join("");
 
 export const api = {
   meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
-  audienceOverview: (from: number, to: number, excluded: Exclusions, signal?: AbortSignal) =>
-    get<AudienceOverview>(`/api/audience/overview?${qs(from, to)}${exqs(excluded)}`, signal),
+  audienceOverview: (
+    from: number,
+    to: number,
+    included: Inclusions,
+    excluded: Exclusions,
+    signal?: AbortSignal,
+  ) =>
+    get<AudienceOverview>(
+      `/api/audience/overview?${qs(from, to)}${fqs2("include", included)}${fqs2("exclude", excluded)}`,
+      signal,
+    ),
   audienceSeries: (
     from: number,
     to: number,
     group: AudienceGroup,
+    included: Inclusions,
     excluded: Exclusions,
     signal?: AbortSignal,
   ) =>
     get<AudienceSeries>(
-      `/api/audience/series?${qs(from, to)}&group=${group}${exqs(excluded)}`,
+      `/api/audience/series?${qs(from, to)}&group=${group}${fqs2("include", included)}${fqs2("exclude", excluded)}`,
       signal,
     ),
 };
