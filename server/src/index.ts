@@ -376,11 +376,77 @@ app.get("/api/audience/overview", (c) => {
   return c.json(body);
 });
 
+/** Dimensions the audience chart can split into one line per kind. */
+const AUD_GROUPS: Record<string, string> = {
+  country: "coalesce(country, '??')",
+  device: "coalesce(device, 'unknown')",
+  browser: "coalesce(browser, 'unknown')",
+  os: "coalesce(os, 'unknown')",
+  language: "coalesce(language, 'unknown')",
+  referrer: "coalesce(nullif(referrer_domain, ''), '(direct)')",
+  path: "path",
+  screen: "coalesce(screen, 'unknown')",
+  query: "coalesce(nullif(query, ''), '(none)')",
+};
+
+const SERIES_LIMIT = 9;
+
 app.get("/api/audience/series", (c) => {
   const { from, to, where, params } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
+  const groupParam = c.req.query("group") ?? "none";
+  const group = AUD_GROUPS[groupParam] ? groupParam : "none";
 
-  const body = memo(`audse:${where}:${params.join(",")}:${from}:${to}`, () => {
+  const body = memo(`audse:${group}:${where}:${params.join(",")}:${from}:${to}`, () => {
+    const first = Math.ceil(from / step) * step;
+    const last = Math.floor(to / step) * step;
+    const x: number[] = [];
+    for (let t = first; t <= last; t += step) x.push(t / 1000);
+
+    if (group !== "none") {
+      const expr = AUD_GROUPS[group];
+      const rows = q(
+        `select ${expr} as key, (ts_ms / ${step}) * ${step} as bucket, count(*) as count
+           from view where ts_ms >= ? and ts_ms <= ?${where}
+          group by 1, 2 order by 2`,
+        from,
+        to,
+        ...params,
+      );
+
+      const byKey = new Map<string, Map<number, number>>();
+      const totals = new Map<string, number>();
+      for (const r of rows) {
+        const key = String(r.key);
+        const bucket = Math.floor(Number(r.bucket) / 1000);
+        const count = Number(r.count);
+        if (!byKey.has(key)) byKey.set(key, new Map());
+        byKey.get(key)!.set(bucket, count);
+        totals.set(key, (totals.get(key) ?? 0) + count);
+      }
+
+      // One line per kind, capped so the chart stays readable. Everything past
+      // the cap is folded into an explicit "other" line, never dropped.
+      const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+      const top = ranked.slice(0, SERIES_LIMIT).map(([key]) => key);
+      const rest = ranked.slice(SERIES_LIMIT).map(([key]) => key);
+      const names = [...top];
+      if (rest.length) names.push("other");
+
+      const series = names.map((name) => {
+        const values = x.map((t) => {
+          const bucket = t;
+          if (name === "other") {
+            return rest.reduce((sum, key) => sum + (byKey.get(key)?.get(bucket) ?? 0), 0);
+          }
+          return byKey.get(name)?.get(bucket) ?? 0;
+        });
+        return { name, total: values.reduce((a, b) => a + b, 0), values };
+      });
+
+      return { from, to, group, categories: ranked.length, interval: label, step, x, series };
+    }
+
     const rows = q(
       `select (ts_ms / ${step}) * ${step} as bucket, count(*) as count
          from view where ts_ms >= ? and ts_ms <= ?${where}
@@ -401,11 +467,6 @@ app.get("/api/audience/series", (c) => {
       to,
       ...params,
     );
-
-    const first = Math.ceil(from / step) * step;
-    const last = Math.floor(to / step) * step;
-    const x: number[] = [];
-    for (let t = first; t <= last; t += step) x.push(t / 1000);
 
     const views = new Map<number, number>();
     const sessions = new Map<number, number>();

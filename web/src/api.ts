@@ -20,7 +20,7 @@ export type SeriesData = {
   from: number;
   to: number;
   scope?: string | null;
-  group?: Group;
+  group?: string;
   interval: string;
   step: number;
   x: number[];
@@ -46,11 +46,25 @@ export type AudienceOverview = {
 export type AudienceSeries = {
   from: number;
   to: number;
+  group?: AudienceGroup;
+  categories?: number;
   interval: string;
   step: number;
   x: number[];
   series: { name: string; total: number; values: number[] }[];
 };
+
+export type AudienceGroup =
+  | "none"
+  | "country"
+  | "device"
+  | "browser"
+  | "os"
+  | "language"
+  | "referrer"
+  | "path"
+  | "screen"
+  | "query";
 
 export type Group = "service" | "platform" | "client" | "status";
 export type Mode = "count" | "share";
@@ -120,8 +134,11 @@ export const api = {
     ),
   audienceOverview: (from: number, to: number, signal?: AbortSignal) =>
     get<AudienceOverview>(`/api/audience/overview?${qs(from, to, "all", {})}`, signal),
-  audienceSeries: (from: number, to: number, signal?: AbortSignal) =>
-    get<AudienceSeries>(`/api/audience/series?${qs(from, to, "all", {})}`, signal),
+  audienceSeries: (from: number, to: number, group: AudienceGroup, signal?: AbortSignal) =>
+    get<AudienceSeries>(
+      `/api/audience/series?${qs(from, to, "all", {})}&group=${group}`,
+      signal,
+    ),
 };
 
 export const COLORS = [
