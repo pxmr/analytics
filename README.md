@@ -51,8 +51,9 @@ service. Artwork comes from [Simple Icons](https://simpleicons.org) (CC0 1.0);
 the marks themselves are trademarks of their respective owners and are used
 only for identification, with no endorsement implied.
 
-Brands with no available mark (Windows, Edge, Bing, Yandex, Samsung Internet,
-Chromium) deliberately render no icon rather than a stand-in or a redrawn mark.
+Brands Simple Icons no longer ships (Windows, Edge, Bing, Yandex, Samsung
+Internet, Chromium) render a letter badge in their brand colour: our own
+letterform, deliberately not a redrawn logo.
 
 ## Layout
 

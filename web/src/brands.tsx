@@ -3,9 +3,10 @@ import { ICON_PATHS } from "./icons";
 /**
  * Third-party marks, used only to identify the named service. Artwork comes
  * from Simple Icons (CC0); the marks remain the property of their owners.
- * Brands without an entry here (Windows, Edge, Bing, Yandex) get no icon on
- * purpose — Simple Icons no longer ships them, and a redrawn mark would be
- * worse than none.
+ *
+ * Brands Simple Icons no longer ships (Windows, Edge, Bing, Yandex, Samsung
+ * Internet, Chromium) get a letter badge in their brand colour: our own
+ * letterform, deliberately not a redrawn logo.
  */
 
 /** Official mark colours, used unmodified. */
@@ -27,11 +28,23 @@ const COLOURS: Record<string, string> = {
   linux: "#fcc624",
 };
 
+/** Letter badges for marks we must not redraw. */
+const BADGES: Record<string, { letter: string; colour: string }> = {
+  windows: { letter: "W", colour: "#0078d4" },
+  edge: { letter: "e", colour: "#0aa1a1" },
+  bing: { letter: "b", colour: "#008373" },
+  yandex: { letter: "Y", colour: "#fc3f1d" },
+  samsung: { letter: "S", colour: "#1428a0" },
+  chromium: { letter: "C", colour: "#2674f4" },
+};
+
 const REFERRER_RULES: [RegExp, string][] = [
   [/duckduckgo/, "duckduckgo"],
   [/google/, "google"],
   [/telegram|t\.me/, "telegram"],
   [/brave/, "brave"],
+  [/bing/, "bing"],
+  [/yandex/, "yandex"],
   [/perplexity/, "perplexity"],
   [/chatgpt|openai/, "openai"],
   [/twitter|x\.com|t\.co/, "x"],
@@ -43,6 +56,10 @@ const BROWSERS: Record<string, string> = {
   safari: "safari",
   opera: "opera",
   ios: "safari",
+  "edge-chromium": "edge",
+  yandexbrowser: "yandex",
+  samsung: "samsung",
+  "chromium-webview": "chromium",
 };
 
 const SYSTEMS: Record<string, string> = {
@@ -51,6 +68,7 @@ const SYSTEMS: Record<string, string> = {
   linux: "linux",
   ios: "apple",
   "mac os": "apple",
+  "chrome os": "googlechrome",
 };
 
 export function referrerIcon(domain: string): string | undefined {
@@ -66,12 +84,33 @@ export function browserIcon(browser: string): string | undefined {
 }
 
 export function osIcon(os: string): string | undefined {
-  return SYSTEMS[os.toLowerCase()];
+  const key = os.toLowerCase();
+  if (key.startsWith("windows")) return "windows";
+  return SYSTEMS[key];
 }
 
 export function BrandIcon({ name, size = 14 }: { name?: string; size?: number }) {
   const path = name ? ICON_PATHS[name] : undefined;
-  if (!path) return <span style={{ width: size, height: size }} className="inline-block" />;
+  if (!path) {
+    const badge = name ? BADGES[name] : undefined;
+    if (badge) {
+      return (
+        <span
+          className="inline-flex items-center justify-center rounded-[3px] font-bold leading-none text-white"
+          style={{
+            width: size,
+            height: size,
+            background: badge.colour,
+            fontSize: Math.round(size * 0.62),
+          }}
+          aria-hidden="true"
+        >
+          {badge.letter}
+        </span>
+      );
+    }
+    return <span style={{ width: size, height: size }} className="inline-block" />;
+  }
   return (
     <svg
       width={size}
