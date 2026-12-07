@@ -193,13 +193,13 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             <span className="text-faint">{fmt(count)}</span>
           </button>
         ))}
-        <span className="ml-auto font-mono text-[12px] text-faint">
-          drag to zoom · double-click to reset
-        </span>
       </div>
 
-      <section className="mt-2 rounded border border-line bg-panel px-2 pt-2 pb-1">
+      <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
         <Chart data={series} hidden={hidden} onZoom={onZoom} onReset={onReset} />
+        <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
+          drag to zoom · double-click to reset
+        </div>
       </section>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
