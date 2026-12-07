@@ -193,6 +193,16 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             {g.label}
           </button>
         ))}
+        {group !== "none" && series && (
+          <div className="ml-auto flex items-center gap-0.5 pl-2">
+            <button onClick={enableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
+              include all
+            </button>
+            <button onClick={disableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
+              exclude all
+            </button>
+          </div>
+        )}
       </div>
 
       <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
@@ -241,16 +251,6 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           ),
         )}
         </div>
-        {group !== "none" && series && (
-          <div className="flex shrink-0 items-center gap-0.5 pt-1 font-mono text-[12px]">
-            <button onClick={enableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
-              include all
-            </button>
-            <button onClick={disableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
-              exclude all
-            </button>
-          </div>
-        )}
       </div>
 
 
