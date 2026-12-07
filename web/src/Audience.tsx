@@ -46,6 +46,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [excluded, setExcluded] = useState<Exclusions>({});
   const [group, setGroup] = useState<AudienceGroup>("none");
+  const [cumulative, setCumulative] = useState(false);
 
   const excludedKey = JSON.stringify(excluded);
 
@@ -120,12 +121,30 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     setExcluded((prev) => ({ ...prev, [group]: names }));
   };
 
+  // A running total per line, from the left edge of the window.
+  const shownSeries = (() => {
+    if (!series) return null;
+    if (!cumulative) return series;
+    return {
+      ...series,
+      series: series.series.map((s) => {
+        let running = 0;
+        return {
+          ...s,
+          values: s.values.map((v) => (running += v)),
+          total: running,
+        };
+      }),
+    };
+  })();
+
   const t = overview?.totals;
 
   return (
     <main className="mx-auto max-w-[1440px] px-5 pb-16">
       <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
         <div className="flex items-center gap-0.5">
+          {/* time presets */}
           {(["24h", "7d", "30d"] as const).map((id) => (
             <button
               key={id}
@@ -152,6 +171,16 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
               reset
             </button>
           )}
+          <span className="pl-2">
+            <button
+              onClick={() => setCumulative((v) => !v)}
+              className={`rounded px-2 py-0.5 transition-colors ${
+                cumulative ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              cumulative
+            </button>
+          </span>
         </div>
       </div>
 
@@ -227,7 +256,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       </div>
 
       <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
-        <Chart data={series} colours={colours} onZoom={onZoom} onReset={onReset} />
+        <Chart data={shownSeries} colours={colours} onZoom={onZoom} onReset={onReset} />
         <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
           drag to zoom · double-click to reset
         </div>
