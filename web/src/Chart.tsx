@@ -5,7 +5,6 @@ import { colorOf, type SeriesData } from "./api";
 
 type Props = {
   data: SeriesData | null;
-  hidden: Set<string>;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
@@ -21,7 +20,7 @@ const aligned = (data: SeriesData): uPlot.AlignedData => [
   ...data.series.map((s) => s.values),
 ];
 
-export function Chart({ data, hidden, onZoom, onReset }: Props) {
+export function Chart({ data, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const zoom = useRef(onZoom);
@@ -105,11 +104,6 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
     plot.current.setData(aligned(data));
   }, [data]);
 
-  useEffect(() => {
-    const p = plot.current;
-    if (!p || !data) return;
-    data.series.forEach((s, i) => p.setSeries(i + 1, { show: !hidden.has(s.name) }));
-  }, [hidden, data]);
 
   return <div ref={host} className="w-full" />;
 }

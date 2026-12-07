@@ -34,6 +34,8 @@ export type AudienceSeries = SeriesData & {
   step: number;
 };
 
+export type Exclusions = Record<string, string[]>;
+
 export type AudienceGroup =
   | "none"
   | "country"
@@ -55,12 +57,26 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 const qs = (from: number, to: number) =>
   `from=${Math.round(from)}&to=${Math.round(to)}`;
 
+const exqs = (excluded: Exclusions) =>
+  Object.entries(excluded)
+    .flatMap(([dim, values]) => values.map((v) => `&exclude=${dim}:${encodeURIComponent(v)}`))
+    .join("");
+
 export const api = {
   meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
-  audienceOverview: (from: number, to: number, signal?: AbortSignal) =>
-    get<AudienceOverview>(`/api/audience/overview?${qs(from, to)}`, signal),
-  audienceSeries: (from: number, to: number, group: AudienceGroup, signal?: AbortSignal) =>
-    get<AudienceSeries>(`/api/audience/series?${qs(from, to)}&group=${group}`, signal),
+  audienceOverview: (from: number, to: number, excluded: Exclusions, signal?: AbortSignal) =>
+    get<AudienceOverview>(`/api/audience/overview?${qs(from, to)}${exqs(excluded)}`, signal),
+  audienceSeries: (
+    from: number,
+    to: number,
+    group: AudienceGroup,
+    excluded: Exclusions,
+    signal?: AbortSignal,
+  ) =>
+    get<AudienceSeries>(
+      `/api/audience/series?${qs(from, to)}&group=${group}${exqs(excluded)}`,
+      signal,
+    ),
 };
 
 export const COLORS = [

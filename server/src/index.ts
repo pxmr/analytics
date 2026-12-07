@@ -55,23 +55,74 @@ app.get("/api/meta", (c) =>
 // JavaScript, one site for now. See scripts/umami-import.py.
 // ---------------------------------------------------------------------------
 
-function audienceWindow(c: { req: { query: (k: string) => string | undefined } }) {
-  const { from, to } = windowOf(c);
-  const service = c.req.query("service");
-  const scoped = service && service !== "all";
+/** Dimensions the audience chart can split into one line per kind, and that a
+ *  legend chip can exclude from the whole query. */
+const AUD_GROUPS: Record<string, string> = {
+  country: "coalesce(country, '??')",
+  device: "coalesce(device, 'unknown')",
+  browser: "coalesce(browser, 'unknown')",
+  os: "coalesce(os, 'unknown')",
+  language: "coalesce(language, 'unknown')",
+  referrer: "coalesce(nullif(referrer_domain, ''), '(direct)')",
+  path: "path",
+  screen: "coalesce(screen, 'unknown')",
+  query: "coalesce(nullif(query, ''), '(none)')",
+};
+
+/** exclude=device:mobile — an exclusion applies to every dimension and panel,
+ *  not just to the line it was clicked on. */
+function exclusionsOf(c: { req: { queries: (k: string) => string[] | undefined } }) {
+  const raw = c.req.queries("exclude") ?? [];
+  const byDim = new Map<string, Set<string>>();
+  for (const item of raw) {
+    const i = item.indexOf(":");
+    if (i < 1) continue;
+    const dim = item.slice(0, i);
+    const value = item.slice(i + 1);
+    if (!AUD_GROUPS[dim] || value === "") continue;
+    if (!byDim.has(dim)) byDim.set(dim, new Set());
+    byDim.get(dim)!.add(value);
+  }
+
+  const parts: string[] = [];
+  const params: string[] = [];
+  const key: string[] = [];
+  for (const dim of [...byDim.keys()].sort()) {
+    const values = [...byDim.get(dim)!].sort();
+    parts.push(`${AUD_GROUPS[dim]} NOT IN (${values.map(() => "?").join(",")})`);
+    params.push(...values);
+    key.push(`${dim}!=${values.join(",")}`);
+  }
+
   return {
-    from,
-    to,
-    where: scoped ? " and service = ?" : "",
-    params: scoped ? [service as string] : ([] as string[]),
+    sql: parts.length ? " and " + parts.join(" and ") : "",
+    params,
+    key: key.join("|") || "-",
   };
 }
 
+function audienceWindow(c: {
+  req: { query: (k: string) => string | undefined; queries: (k: string) => string[] | undefined };
+}) {
+  const { from, to } = windowOf(c);
+  const service = c.req.query("service");
+  const scoped = service && service !== "all";
+  const excluded = exclusionsOf(c);
+  return {
+    from,
+    to,
+    where: (scoped ? " and service = ?" : "") + excluded.sql,
+    params: [...(scoped ? [service as string] : []), ...excluded.params],
+    key: excluded.key,
+  };
+}
+
+
 app.get("/api/audience/overview", (c) => {
-  const { from, to, where, params } = audienceWindow(c);
+  const { from, to, where, params, key } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
 
-  const body = memo(`aud:${where}:${params.join(",")}:${from}:${to}`, () => {
+  const body = memo(`aud:${where}:${params.join(",")}:${key}:${from}:${to}`, () => {
     const totals = q(
       `select count(*) as views, count(distinct session) as sessions
          from view where ts_ms >= ? and ts_ms <= ?${where}`,
@@ -149,26 +200,13 @@ app.get("/api/audience/overview", (c) => {
   return c.json(body);
 });
 
-/** Dimensions the audience chart can split into one line per kind. */
-const AUD_GROUPS: Record<string, string> = {
-  country: "coalesce(country, '??')",
-  device: "coalesce(device, 'unknown')",
-  browser: "coalesce(browser, 'unknown')",
-  os: "coalesce(os, 'unknown')",
-  language: "coalesce(language, 'unknown')",
-  referrer: "coalesce(nullif(referrer_domain, ''), '(direct)')",
-  path: "path",
-  screen: "coalesce(screen, 'unknown')",
-  query: "coalesce(nullif(query, ''), '(none)')",
-};
-
 app.get("/api/audience/series", (c) => {
-  const { from, to, where, params } = audienceWindow(c);
+  const { from, to, where, params, key } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
   const groupParam = c.req.query("group") ?? "none";
   const group = AUD_GROUPS[groupParam] ? groupParam : "none";
 
-  const body = memo(`audse:${group}:${where}:${params.join(",")}:${from}:${to}`, () => {
+  const body = memo(`audse:${group}:${where}:${params.join(",")}:${key}:${from}:${to}`, () => {
     const first = Math.ceil(from / step) * step;
     const last = Math.floor(to / step) * step;
     const x: number[] = [];
