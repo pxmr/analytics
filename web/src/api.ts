@@ -6,6 +6,7 @@ export type Meta = {
 
 export type SeriesData = {
   x: number[];
+  step?: number;
   series: { name: string; total: number; values: number[] }[];
 };
 

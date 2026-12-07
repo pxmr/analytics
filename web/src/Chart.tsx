@@ -126,6 +126,17 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
   }, [hidden, data]);
 
 
+  const daily = (data?.step ?? 0) >= 86400e3;
+  const when =
+    tip && data
+      ? new Date(data.x[tip.i] * 1000).toLocaleString("en-GB", {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          ...(daily ? {} : { hour: "2-digit", minute: "2-digit" }),
+        })
+      : "";
+
   const rows =
     tip && data
       ? data.series
@@ -151,13 +162,7 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
           style={{ left, top: 8 }}
         >
           <div className="mb-1 border-b border-line pb-1 text-faint">
-            {new Date(data.x[tip.i] * 1000).toLocaleString("en-GB", {
-              weekday: "short",
-              day: "2-digit",
-              month: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
+            {when}
             <span className="float-right text-fg/80">{fmt(total)}</span>
           </div>
           {shown.map((r) => (
