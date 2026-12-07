@@ -195,6 +195,19 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         ))}
       </div>
 
+      <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
+        <Chart
+          data={series}
+          colours={colours}
+          stacked={stacked && group !== "none"}
+          onZoom={onZoom}
+          onReset={onReset}
+        />
+        <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
+          drag to zoom · double-click to reset
+        </div>
+      </section>
+
       <div className="flex items-start gap-2 py-2">
         <div className="flex max-h-[104px] flex-1 flex-wrap items-center gap-1.5 overflow-y-auto">
         {legend.map(({ name, count, off }, i) =>
@@ -240,18 +253,6 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         )}
       </div>
 
-      <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
-        <Chart
-          data={series}
-          colours={colours}
-          stacked={stacked && group !== "none"}
-          onZoom={onZoom}
-          onReset={onReset}
-        />
-        <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
-          drag to zoom · double-click to reset
-        </div>
-      </section>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Panel title="device" rows={overview?.device ?? []} total={t?.sessions ?? 0} />
