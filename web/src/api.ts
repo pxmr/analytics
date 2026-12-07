@@ -75,9 +75,63 @@ export const COLORS = [
   "#a3e635",
 ];
 
+const GREY = "#5b5b66";
+
+/**
+ * Brand colours where a kind has one, so a line is recognisable before its
+ * label is read. Anything without a rule falls back to the palette order.
+ */
+const EXACT: Record<string, string> = {
+  android: "#3ddc84",
+  "android os": "#3ddc84",
+  ios: "#d4d4d8",
+  "mac os": "#c7c7cc",
+  macos: "#c7c7cc",
+  linux: "#e8b339",
+  "chrome os": "#1a73e8",
+  chrome: "#4285f4",
+  firefox: "#ff7139",
+  safari: "#0fb5ee",
+  "edge-chromium": "#0aa1a1",
+  opera: "#ff1b2d",
+  "samsung internet": "#1428a0",
+  samsung: "#1428a0",
+  "chromium-webview": "#6b8fb5",
+  yandexbrowser: "#fc3f1d",
+  "(direct)": GREY,
+  "(none)": GREY,
+};
+
+const RULES: [RegExp, string][] = [
+  [/^android/, "#3ddc84"],
+  [/^windows/, "#0078d4"],
+  [/^linux/, "#e8b339"],
+  [/^mac os|^macos/, "#c7c7cc"],
+  [/^ios/, "#d4d4d8"],
+  [/^chrome os/, "#1a73e8"],
+  [/^chrome/, "#4285f4"],
+  [/^firefox/, "#ff7139"],
+  [/^safari/, "#0fb5ee"],
+  [/^edge/, "#0aa1a1"],
+  [/^google/, "#4285f4"],
+  [/bing/, "#008373"],
+  [/duckduckgo/, "#de5833"],
+  [/chatgpt|openai/, "#10a37f"],
+  [/perplexity/, "#20808d"],
+  [/brave/, "#fb542b"],
+  [/yandex/, "#fc3f1d"],
+];
+
 /** "other" and "unknown" are not a category like the rest; keep them grey. */
-export const colorOf = (name: string, i: number) =>
-  name === "other" || name === "unknown" ? "#5b5b66" : COLORS[i % COLORS.length];
+export const colorOf = (name: string, i: number) => {
+  if (name === "other" || name === "unknown") return GREY;
+  const key = name.toLowerCase();
+  if (EXACT[key]) return EXACT[key];
+  for (const [pattern, colour] of RULES) {
+    if (pattern.test(key)) return colour;
+  }
+  return COLORS[i % COLORS.length];
+};
 
 export const fmt = (n: number) =>
   n >= 1_000_000
