@@ -28,6 +28,16 @@ const COLOURS: Record<string, string> = {
   linux: "#fcc624",
 };
 
+/** White ink only when the colour is dark enough to carry it. */
+function inkOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.6 ? "#0a0a0b" : "#ffffff";
+}
+
 /** Letter badges for marks we must not redraw. */
 const BADGES: Record<string, { letter: string; colour: string }> = {
   windows: { letter: "W", colour: "#0078d4" },
@@ -96,11 +106,12 @@ export function BrandIcon({ name, size = 14 }: { name?: string; size?: number })
     if (badge) {
       return (
         <span
-          className="inline-flex items-center justify-center rounded-[3px] font-bold leading-none text-white"
+          className="inline-flex items-center justify-center rounded-[3px] font-bold leading-none"
           style={{
             width: size,
             height: size,
             background: badge.colour,
+            color: inkOn(badge.colour),
             fontSize: Math.round(size * 0.62),
           }}
           aria-hidden="true"
