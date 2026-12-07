@@ -1,71 +1,72 @@
-# analytics — a read-only analytics tool
+# analytics — a second view of Umami
 
-One screen: a timeline and the breakdowns that explain it. No tracking script,
-no cookies, no write path into the sites it reads.
+Umami stays the analytics product. This is a second, opinionated view over the
+same data for `unrom`: one screen, one chart, every number traceable to a row
+Umami wrote.
 
 The design law:
 
 > **Nothing is implied. Everything is visible and reversible.**
 
-Counts are exact, never sampled. A number always states which source produced
-it, and the two sources are never summed.
+Counts are exact, never sampled. Every category is its own line, nothing is
+folded into an "other" bucket, and every exclusion is a visible chip.
 
-## Sources
+## Source
 
-| source | what it is | who it sees | status |
-| ------ | ---------- | ----------- | ------ |
-| **audience** | an export of the real Umami rows (`view` table) | humans that run JavaScript | what the UI reads today |
-| **requests** | Caddy's access logs (`event` table) | every request, bots included, all services | collected on the host; not on screen |
+`scripts/umami-import.py` copies an export of Umami's rows into a local `view`
+table. Umami remains the system of record; this repository only reads it. The
+import is a snapshot for iterating on the view, not a second tracker.
 
-Audience is a **temporary adapter**: `scripts/umami-import.py` turns a CSV
-export into the `view` table so the UI is designed against real users. The
-long-term source is a first-party beacon (navprobe), which replaces the adapter,
-not the screen.
-
-The log pipeline still runs: `collector/` archives exactly what the edge wrote
-and builds a disposable projection from it. It is the path to server scope
-(every service, not one site) and to the bot traffic the beacon cannot see.
+The Caddy log collector in `collector/` is a separate track: it archives the
+raw request stream and builds its own projection, and this screen does not read
+it.
 
 ## The screen
 
-- A **pageviews / sessions** timeline, or one line per kind for any dimension:
-  `country`, `device`, `browser`, `os`, `language`, `referrer`, `page`,
-  `screen`, `query string`.
-- Every line is drawn on its own from zero — overlapping, never stacked.
-  Categories past the top nine are folded into an explicit `other` line.
-- The chart is the filter: zoom or brush a range and the panels and the KPI
-  reset to it. Double-click to go back.
+- One chart: `views / sessions / visits`, or one line per kind for any
+  dimension — `country`, `device`, `browser`, `os`, `language`, `referrer`,
+  `referrer path`, `page`, `page title`, `screen`, `query string`, `city`,
+  `region`.
+- Every line is drawn from zero, overlapping, never stacked. All categories are
+  shown; nothing is capped or hidden.
+- Colours are semantic where a kind has one (Android green, Windows blue,
+  Firefox orange, …); the rest come from a palette and generated hues.
+- Hover a bucket for its date, total, and the eight largest lines behind it.
+- Zoom or brush to change the window; the KPIs and panels follow. Double-click
+  to reset.
 - The query line states exactly what is on screen, e.g.
-  `pageviews · service: unrom · by country · 7d · 6h`.
-- KPIs: pageviews, sessions, pages per session, bounce (single-page sessions).
+  `pageviews · service: unrom · by country · 28 Oct → 07 Dec · 1d buckets`.
+- Clicking a category chip **excludes that value from the whole query** —
+  KPIs, panels, and every other dimension — and keeps it excluded when you
+  switch tabs, until you click it again. In the ungrouped view the chips are
+  measures, not filters, and are not clickable.
+- KPIs: pageviews, sessions, visits, pages per session, bounce.
 - Panels: device, browser, OS, country, referrer, session depth, and pages with
   their titles.
-- Legend chips hide a line for reading; they are not filters.
 
 ## Layout
 
 ```
-web/                   Vite + React + Tailwind + uPlot — the product
-server/                Hono API over the local SQLite file
-collector/             the log pipeline (archive + ingest + prune), Go
-scripts/umami-import.py  temporary: Umami CSV -> view table
-data/                  gitignored: local database, raw exports
+web/                     Vite + React + Tailwind + uPlot — the product
+server/                  Hono API over the local SQLite file
+scripts/umami-import.py  Umami CSV export -> view table
+collector/               separate: the Caddy log pipeline (Go)
+data/                    gitignored: local database, raw exports
 ```
 
 ## Run it
 
 ```sh
-python3 scripts/umami-import.py     # CSV in data/umami/views.csv -> view table
+python3 scripts/umami-import.py     # data/umami/views.csv -> view table
 npm install
 npm run dev                         # api :8787, web :5173
 ```
 
-The API reads `data/analytics.db` (override with `DB=...`), serves only the
-audience endpoints, and caches each window for 15s.
+The API reads `data/analytics.db` (override with `DB=...`) and caches each
+window for 15s.
 
 ## Status
 
-Working local prototype on real unrom data. Not done yet: journeys (ordered
-paths per session), entry/exit pages, dwell time, and the swap from the Umami
-export to navprobe. Server scope arrives with the log projection, which is
-collected but not on screen.
+Prototype view, running locally on real data (5,069 pageviews, 1,795 sessions,
+2,189 visits). Next candidates: journeys (ordered paths per `visit_id`), entry
+and exit pages, dwell time.

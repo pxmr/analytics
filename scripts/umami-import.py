@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Temporary adapter: Umami CSV export -> view table in analytics.db.
+"""Umami CSV export -> view table in analytics.db.
 
-The UI phase runs on real unrom audience data while the long-term source
-(navprobe, own beacon) is still being built. This is deliberately throwaway:
-it reads one CSV, writes one table, and does not touch tier 0.
+Umami is the system of record; this tool is a second view over its data. The
+script reads one export, writes one local table, and touches nothing else.
 
     ssh ... 'docker exec umami-db-1 psql ... --csv -c "COPY (...) TO STDOUT"' \
       > data/umami/views.csv
