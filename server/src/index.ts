@@ -162,8 +162,6 @@ const AUD_GROUPS: Record<string, string> = {
   query: "coalesce(nullif(query, ''), '(none)')",
 };
 
-const SERIES_LIMIT = 9;
-
 app.get("/api/audience/series", (c) => {
   const { from, to, where, params } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
@@ -198,23 +196,11 @@ app.get("/api/audience/series", (c) => {
         totals.set(key, (totals.get(key) ?? 0) + count);
       }
 
-      // One line per kind, capped so the chart stays readable. Everything past
-      // the cap is folded into an explicit "other" line, never dropped. The
-      // language split is uncapped: every locale gets its own line.
+      // Every category gets its own line. Nothing is folded into an "other"
+      // bucket and nothing is dropped, however long the tail is.
       const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-      const limit = group === "language" ? ranked.length : SERIES_LIMIT;
-      const top = ranked.slice(0, limit).map(([key]) => key);
-      const rest = ranked.slice(limit).map(([key]) => key);
-      const names = [...top];
-      if (rest.length) names.push("other");
-
-      const series = names.map((name) => {
-        const values = x.map((t) => {
-          if (name === "other") {
-            return rest.reduce((sum, key) => sum + (byKey.get(key)?.get(t) ?? 0), 0);
-          }
-          return byKey.get(name)?.get(t) ?? 0;
-        });
+      const series = ranked.map(([name]) => {
+        const values = x.map((t) => byKey.get(name)?.get(t) ?? 0);
         return { name, total: values.reduce((a, b) => a + b, 0), values };
       });
 
