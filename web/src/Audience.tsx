@@ -142,7 +142,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 py-2">
+      <div className="flex max-h-[104px] flex-wrap items-center gap-1.5 overflow-y-auto py-2">
         {series?.series.map((s, i) => {
           const off = hidden.has(s.name);
           return (

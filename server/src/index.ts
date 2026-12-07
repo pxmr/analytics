@@ -199,10 +199,12 @@ app.get("/api/audience/series", (c) => {
       }
 
       // One line per kind, capped so the chart stays readable. Everything past
-      // the cap is folded into an explicit "other" line, never dropped.
+      // the cap is folded into an explicit "other" line, never dropped. The
+      // language split is uncapped: every locale gets its own line.
       const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-      const top = ranked.slice(0, SERIES_LIMIT).map(([key]) => key);
-      const rest = ranked.slice(SERIES_LIMIT).map(([key]) => key);
+      const limit = group === "language" ? ranked.length : SERIES_LIMIT;
+      const top = ranked.slice(0, limit).map(([key]) => key);
+      const rest = ranked.slice(limit).map(([key]) => key);
       const names = [...top];
       if (rest.length) names.push("other");
 

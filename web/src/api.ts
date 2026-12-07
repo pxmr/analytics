@@ -130,7 +130,9 @@ export const colorOf = (name: string, i: number) => {
   for (const [pattern, colour] of RULES) {
     if (pattern.test(key)) return colour;
   }
-  return COLORS[i % COLORS.length];
+  if (i < COLORS.length) return COLORS[i];
+  // Past the palette (the uncapped language split), keep hues distinct.
+  return `hsl(${Math.round((i * 137.508) % 360)} 65% 62%)`;
 };
 
 export const fmt = (n: number) =>
