@@ -46,6 +46,7 @@ const BADGES: Record<string, { letter: string; colour: string }> = {
   yandex: { letter: "Y", colour: "#fc3f1d" },
   samsung: { letter: "S", colour: "#1428a0" },
   chromium: { letter: "C", colour: "#2674f4" },
+  unknown: { letter: "?", colour: "#3f3f46" },
 };
 
 const REFERRER_RULES: [RegExp, string][] = [
@@ -90,11 +91,14 @@ export function referrerIcon(domain: string): string | undefined {
 }
 
 export function browserIcon(browser: string): string | undefined {
-  return BROWSERS[browser.toLowerCase()];
+  const key = browser.toLowerCase();
+  if (key === "unknown") return "unknown";
+  return BROWSERS[key];
 }
 
 export function osIcon(os: string): string | undefined {
   const key = os.toLowerCase();
+  if (key === "unknown") return "unknown";
   if (key.startsWith("windows")) return "windows";
   return SYSTEMS[key];
 }

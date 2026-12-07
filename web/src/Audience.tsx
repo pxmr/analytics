@@ -345,7 +345,11 @@ function Panel({
   limit?: number;
   icon?: (key: string) => string | undefined;
 }) {
-  const shown = rows.slice(0, limit);
+  // A missing value is pinned last, so reserve the final row for it rather
+  // than letting the limit cut it away.
+  const unknown = rows.find((r) => r.key === "unknown" || r.key === "??");
+  const known = unknown ? rows.filter((r) => r !== unknown) : rows;
+  const shown = [...known.slice(0, unknown ? limit - 1 : limit), ...(unknown ? [unknown] : [])];
   const max = shown[0]?.count ?? 1;
   return (
     <section className="rounded border border-line bg-panel">
