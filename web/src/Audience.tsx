@@ -1,0 +1,222 @@
+import { useEffect, useState } from "react";
+import { api, colorOf, fmt, pct, type AudienceOverview, type AudienceSeries, type CountRow } from "./api";
+import { Chart } from "./Chart";
+
+const day = (ms: number) =>
+  new Date(ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+
+type Props = {
+  from: number;
+  to: number;
+  onZoom: (from: number, to: number) => void;
+  onReset: () => void;
+};
+
+export function Audience({ from, to, onZoom, onReset }: Props) {
+  const [overview, setOverview] = useState<AudienceOverview | null>(null);
+  const [series, setSeries] = useState<AudienceSeries | null>(null);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const ac = new AbortController();
+    Promise.all([api.audienceOverview(from, to, ac.signal), api.audienceSeries(from, to, ac.signal)])
+      .then(([o, s]) => {
+        setOverview(o);
+        setSeries(s);
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [from, to]);
+
+  const toggle = (name: string) =>
+    setHidden((h) => {
+      const next = new Set(h);
+      next.has(name) ? next.delete(name) : next.add(name);
+      return next;
+    });
+
+  const t = overview?.totals;
+
+  return (
+    <main className="mx-auto max-w-[1440px] px-5 pb-16">
+      <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
+        <span className="text-faint">query</span>
+        <span>pageviews</span>
+        <span className="text-faint">·</span>
+        <span>service: unrom</span>
+        <span className="text-faint">·</span>
+        <span>humans with javascript</span>
+        <span className="text-faint">·</span>
+        <span>
+          {day(from)} → {day(to)}
+        </span>
+        <span className="text-faint">·</span>
+        <span>{overview?.interval ?? "…"} buckets</span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-px border-b border-line bg-line md:grid-cols-4">
+        <Kpi label="pageviews" value={fmt(t?.views ?? 0)} />
+        <Kpi label="sessions" value={fmt(t?.sessions ?? 0)} hint="distinct visitors" />
+        <Kpi label="pages / session" value={(t?.pagesPerSession ?? 0).toFixed(2)} />
+        <Kpi
+          label="bounce"
+          value={pct(t?.bounces ?? 0, t?.sessions ?? 0)}
+          hint={fmt(t?.bounces ?? 0) + " single-page visits"}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 py-3">
+        {series?.series.map((s, i) => {
+          const off = hidden.has(s.name);
+          return (
+            <button
+              key={s.name}
+              onClick={() => toggle(s.name)}
+              className={`flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
+                off ? "border-line text-faint" : "border-line-2 bg-panel-2 text-fg"
+              }`}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ background: off ? "#3a3a42" : colorOf(s.name, i) }}
+              />
+              {s.name}
+              <span className="text-faint">{fmt(s.total)}</span>
+            </button>
+          );
+        })}
+        <span className="ml-auto font-mono text-[12px] text-faint">
+          drag to zoom · double-click to reset
+        </span>
+      </div>
+
+      <section className="rounded border border-line bg-panel px-2 pt-2 pb-1">
+        <Chart data={series} hidden={hidden} mode="count" onZoom={onZoom} onReset={onReset} />      </section>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Panel title="device" rows={overview?.device ?? []} total={t?.sessions ?? 0} />
+        <Panel title="browser" rows={overview?.browser ?? []} total={t?.sessions ?? 0} />
+        <Panel title="os" rows={overview?.os ?? []} total={t?.sessions ?? 0} />
+        <Panel title="country" rows={overview?.country ?? []} total={t?.sessions ?? 0} />
+      </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Panel title="referrer" rows={overview?.referrers ?? []} total={t?.views ?? 0} limit={8} />
+        <Panel
+          title="session depth"
+          rows={(overview?.depth ?? []).map((r) => ({
+            key: Number(r.key) === 1 ? "1 page" : `${r.key} pages`,
+            count: r.count,
+          }))}
+          total={t?.sessions ?? 0}
+          limit={8}
+        />
+      </div>
+
+      <div className="mt-4">
+        <Pages rows={overview?.paths ?? []} total={t?.views ?? 0} />
+      </div>
+
+      <footer className="mt-8 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 font-mono text-[12px] text-faint">
+        <span>source: Umami export · unrom only</span>
+        <span>bots, adblocked and non-JS clients are invisible here</span>
+        <span className="ml-auto">times in your local zone</span>
+      </footer>
+    </main>
+  );
+}
+
+function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="bg-ink px-4 py-3">
+      <div className="font-mono text-[12px] tracking-widest text-faint uppercase">{label}</div>
+      <div className="mt-1 text-2xl font-medium tracking-tight">{value}</div>
+      {hint && <div className="mt-0.5 font-mono text-[12px] text-faint">{hint}</div>}
+    </div>
+  );
+}
+
+function Panel({
+  title,
+  rows,
+  total,
+  limit = 10,
+}: {
+  title: string;
+  rows: CountRow[];
+  total: number;
+  limit?: number;
+}) {
+  const shown = rows.slice(0, limit);
+  const max = shown[0]?.count ?? 1;
+  return (
+    <section className="rounded border border-line bg-panel">
+      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">{title}</h2>
+        <span className="font-mono text-[12px] text-faint">{fmt(total)}</span>
+      </div>
+      <div className="px-3 py-2">
+        {shown.length === 0 && (
+          <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
+        )}
+        {shown.map((r) => (
+          <div key={r.key} className="relative flex items-center gap-2 py-[3px]">
+            <div
+              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
+              style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+            />
+            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
+              {r.key === "??" ? "unknown" : r.key}
+            </span>
+            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+              {fmt(r.count)}
+            </span>
+            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+              {pct(r.count, total)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Pages({
+  rows,
+  total,
+}: {
+  rows: { key: string; title: string | null; count: number }[];
+  total: number;
+}) {
+  const max = rows[0]?.count ?? 1;
+  return (
+    <section className="rounded border border-line bg-panel">
+      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">pages</h2>
+        <span className="font-mono text-[12px] text-faint">{fmt(total)} views</span>
+      </div>
+      <div className="px-3 py-2">
+        {rows.slice(0, 16).map((r) => (
+          <div key={r.key} className="relative flex items-center gap-2 py-[3px]">
+            <div
+              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
+              style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+            />
+            <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
+              {r.key}
+            </span>
+            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
+              {r.title ?? ""}
+            </span>
+            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+              {fmt(r.count)}
+            </span>
+            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+              {pct(r.count, total)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -277,6 +277,157 @@ app.get("/api/requests", (c) => {
   return c.json({ rows, limit });
 });
 
+// ---------------------------------------------------------------------------
+// Audience views. Source: the temporary Umami import in `view`. Same window,
+// same bucket rules, but a different truth: humans that ran JavaScript.
+// ---------------------------------------------------------------------------
+
+function audienceWindow(c: { req: { query: (k: string) => string | undefined } }) {
+  const { from, to } = windowOf(c);
+  const service = c.req.query("service");
+  const scoped = service && service !== "all";
+  return {
+    from,
+    to,
+    where: scoped ? " and service = ?" : "",
+    params: scoped ? [service as string] : ([] as string[]),
+  };
+}
+
+app.get("/api/audience/overview", (c) => {
+  const { from, to, where, params } = audienceWindow(c);
+  const { step, label } = pickStep(to - from);
+
+  const body = memo(`aud:${where}:${params.join(",")}:${from}:${to}`, () => {
+    const totals = q(
+      `select count(*) as views, count(distinct session) as sessions
+         from view where ts_ms >= ? and ts_ms <= ?${where}`,
+      from,
+      to,
+      ...params,
+    )[0];
+
+    const depth = q(
+      `select n as key, count(*) as count from (
+         select session, count(*) as n from view
+          where ts_ms >= ? and ts_ms <= ?${where} group by 1
+       ) group by 1 order by 1`,
+      from,
+      to,
+      ...params,
+    );
+
+    const sessions = Number(totals.sessions) || 0;
+    const bounces = depth.find((r) => Number(r.key) === 1)?.count ?? 0;
+    const totalViews = depth.reduce((a, r) => a + Number(r.count) * Number(r.key), 0);
+
+    // View-scoped dimensions count rows; session-scoped ones count visits, so
+    // a panel's percentages add up against the total it is shown with.
+    const group = (expr: string, by: "views" | "sessions", limit = 12) =>
+      q(
+        `select ${expr} as key, ${
+          by === "sessions" ? "count(distinct session)" : "count(*)"
+        } as count
+           from view where ts_ms >= ? and ts_ms <= ?${where}
+          group by 1 order by 2 desc limit ${limit}`,
+        from,
+        to,
+        ...params,
+      );
+
+    const paths = q(
+      `select v.path as key,
+              (select x.title from view x
+                where x.path = v.path and x.ts_ms >= ? and x.ts_ms <= ?
+                  and x.title is not null
+                order by x.ts_ms desc limit 1) as title,
+              count(*) as count
+         from view v where v.ts_ms >= ? and v.ts_ms <= ?${where.replace("service", "v.service")}
+        group by 1 order by 3 desc limit 30`,
+      from,
+      to,
+      from,
+      to,
+      ...params,
+    );
+
+    return {
+      from,
+      to,
+      interval: label,
+      step,
+      totals: {
+        views: Number(totals.views),
+        sessions,
+        bounces: Number(bounces),
+        pagesPerSession: sessions ? totalViews / sessions : 0,
+      },
+      paths,
+      referrers: group("coalesce(nullif(referrer_domain, ''), '(direct)')", "views"),
+      device: group("coalesce(device, 'unknown')", "sessions"),
+      browser: group("coalesce(browser, 'unknown')", "sessions"),
+      os: group("coalesce(os, 'unknown')", "sessions"),
+      country: group("coalesce(country, '??')", "sessions"),
+      language: group("coalesce(language, 'unknown')", "sessions"),
+      depth,
+    };
+  });
+
+  return c.json(body);
+});
+
+app.get("/api/audience/series", (c) => {
+  const { from, to, where, params } = audienceWindow(c);
+  const { step, label } = pickStep(to - from);
+
+  const body = memo(`audse:${where}:${params.join(",")}:${from}:${to}`, () => {
+    const rows = q(
+      `select (ts_ms / ${step}) * ${step} as bucket, count(*) as count
+         from view where ts_ms >= ? and ts_ms <= ?${where}
+        group by 1 order by 1`,
+      from,
+      to,
+      ...params,
+    );
+
+    // Sessions are counted where they start, not in every bucket they touch,
+    // so the series totals add up to the overview's distinct-session count.
+    const starts = q(
+      `select (start / ${step}) * ${step} as bucket, count(*) as count from (
+         select session, min(ts_ms) as start from view
+          where ts_ms >= ? and ts_ms <= ?${where} group by 1
+       ) group by 1 order by 1`,
+      from,
+      to,
+      ...params,
+    );
+
+    const first = Math.ceil(from / step) * step;
+    const last = Math.floor(to / step) * step;
+    const x: number[] = [];
+    for (let t = first; t <= last; t += step) x.push(t / 1000);
+
+    const views = new Map<number, number>();
+    const sessions = new Map<number, number>();
+    for (const r of rows) views.set(Math.floor(Number(r.bucket) / 1000), Number(r.count));
+    for (const r of starts) sessions.set(Math.floor(Number(r.bucket) / 1000), Number(r.count));
+
+    return {
+      from,
+      to,
+      interval: label,
+      step,
+      x,
+      series: [
+        { name: "views", total: [...views.values()].reduce((a, b) => a + b, 0), values: x.map((t) => views.get(t) ?? 0) },
+        { name: "sessions", total: [...sessions.values()].reduce((a, b) => a + b, 0), values: x.map((t) => sessions.get(t) ?? 0) },
+      ],
+    };
+  });
+
+  return c.json(body);
+});
+
 serve({ fetch: app.fetch, port: Number(process.env.PORT) || 8787 }, (info) => {
   console.log(`api on http://localhost:${info.port}  db=${DB_PATH}`);
 });

@@ -19,8 +19,33 @@ export type Overview = {
 export type SeriesData = {
   from: number;
   to: number;
-  scope: string | null;
-  group: Group;
+  scope?: string | null;
+  group?: Group;
+  interval: string;
+  step: number;
+  x: number[];
+  series: { name: string; total: number; values: number[] }[];
+};
+
+export type AudienceOverview = {
+  from: number;
+  to: number;
+  interval: string;
+  step: number;
+  totals: { views: number; sessions: number; bounces: number; pagesPerSession: number };
+  paths: { key: string; title: string | null; count: number }[];
+  referrers: CountRow[];
+  device: CountRow[];
+  browser: CountRow[];
+  os: CountRow[];
+  country: CountRow[];
+  language: CountRow[];
+  depth: CountRow[];
+};
+
+export type AudienceSeries = {
+  from: number;
+  to: number;
   interval: string;
   step: number;
   x: number[];
@@ -93,6 +118,10 @@ export const api = {
       `/api/requests?${qs(from, to, scope, filters)}&limit=${limit}`,
       signal,
     ),
+  audienceOverview: (from: number, to: number, signal?: AbortSignal) =>
+    get<AudienceOverview>(`/api/audience/overview?${qs(from, to, "all", {})}`, signal),
+  audienceSeries: (from: number, to: number, signal?: AbortSignal) =>
+    get<AudienceSeries>(`/api/audience/series?${qs(from, to, "all", {})}`, signal),
 };
 
 export const COLORS = [

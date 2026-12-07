@@ -12,6 +12,7 @@ import {
   type RequestRow,
   type SeriesData,
 } from "./api";
+import { Audience } from "./Audience";
 import { Chart } from "./Chart";
 import { Requests } from "./Requests";
 
@@ -28,6 +29,7 @@ const day = (ms: number) =>
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
+  const [source, setSource] = useState<"audience" | "requests">("audience");
   const [preset, setPreset] = useState<Preset>("7d");
   const [range, setRange] = useState({ from: Date.now() - 7 * 86400e3, to: Date.now() });
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -152,6 +154,19 @@ export default function App() {
           </div>
 
           <div className="ml-auto flex items-center gap-1">
+            <div className="mr-2 flex rounded bg-panel-2 p-0.5">
+              {(["audience", "requests"] as const).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSource(s)}
+                  className={`rounded px-2 py-0.5 font-mono text-[12px] transition-colors ${
+                    source === s ? "bg-line-2 text-fg" : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
             {PRESETS.map((p) => (
               <button
                 key={p.id}
@@ -193,6 +208,9 @@ export default function App() {
         </div>
       </header>
 
+      {source === "audience" ? (
+        <Audience from={range.from} to={range.to} onZoom={zoom} onReset={reset} />
+      ) : (
       <main className="mx-auto max-w-[1440px] px-5 pb-16">
         {/* the query on screen, stated verbatim — and editable */}
         <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
@@ -389,6 +407,7 @@ export default function App() {
           <span className="ml-auto">times in your local zone</span>
         </footer>
       </main>
+      )}
     </div>
   );
 }
