@@ -112,7 +112,10 @@ export function CountryIcon({ code, size = 14 }: { code: string; size?: number }
   ];
   if (!Flag) return <BrandIcon name="unknown" size={size} />;
   return (
-    <span className="inline-flex overflow-hidden rounded-[2px]" style={{ width: size, height: size }}>
+    <span
+      className="inline-flex select-none overflow-hidden rounded-[2px]"
+      style={{ width: size, height: size }}
+    >
       <Flag className="h-full w-full object-cover" />
     </span>
   );
@@ -138,7 +141,7 @@ export function BrandIcon({ name, size = 14 }: { name?: string; size?: number })
     if (badge) {
       return (
         <span
-          className="inline-flex items-center justify-center rounded-[3px] font-bold leading-none"
+          className="inline-flex items-center justify-center rounded-[3px] font-bold leading-none select-none"
           style={{
             width: size,
             height: size,
@@ -162,7 +165,7 @@ export function BrandIcon({ name, size = 14 }: { name?: string; size?: number })
       fill={COLOURS[name!] ?? "currentColor"}
       role="img"
       aria-hidden="true"
-      className="inline-block"
+      className="inline-block select-none"
     >
       <path d={path} />
     </svg>

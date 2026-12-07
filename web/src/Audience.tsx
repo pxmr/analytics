@@ -385,7 +385,7 @@ function Panel({
               style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
             />
             {icon && (
-              <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55">
+              <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55 select-none">
                 {icon(r.key)}
               </span>
             )}
