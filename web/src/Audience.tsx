@@ -8,7 +8,6 @@ import {
   type AudienceOverview,
   type AudienceSeries,
   type CountRow,
-  type Mode,
 } from "./api";
 import { Chart } from "./Chart";
 
@@ -40,7 +39,6 @@ export function Audience({ from, to, onZoom, onReset }: Props) {
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [group, setGroup] = useState<AudienceGroup>("none");
-  const [mode, setMode] = useState<Mode>("count");
 
   useEffect(() => {
     const ac = new AbortController();
@@ -69,19 +67,6 @@ export function Audience({ from, to, onZoom, onReset }: Props) {
     <main className="mx-auto max-w-[1440px] px-5 pb-16">
       <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
         <span className="text-faint">query</span>
-        <div className="flex rounded bg-panel-2 p-0.5">
-          {(["count", "share"] as Mode[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => setMode(m)}
-              className={`rounded px-1.5 py-0.5 transition-colors ${
-                mode === m ? "bg-line-2 text-fg" : "text-muted hover:text-fg"
-              }`}
-            >
-              {m === "share" ? "share %" : "count"}
-            </button>
-          ))}
-        </div>
         <span>pageviews</span>
         <span className="text-faint">·</span>
         <span>service: unrom</span>
@@ -150,7 +135,7 @@ export function Audience({ from, to, onZoom, onReset }: Props) {
       </div>
 
       <section className="rounded border border-line bg-panel px-2 pt-2 pb-1">
-        <Chart data={series} hidden={hidden} mode={mode} onZoom={onZoom} onReset={onReset} />      </section>
+        <Chart data={series} hidden={hidden} mode="count" onZoom={onZoom} onReset={onReset} />      </section>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Panel title="device" rows={overview?.device ?? []} total={t?.sessions ?? 0} />
