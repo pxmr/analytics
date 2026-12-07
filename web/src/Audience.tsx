@@ -29,9 +29,6 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "title", label: "page title" },
 ];
 
-const day = (ms: number) =>
-  new Date(ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
-
 type Preset = "24h" | "7d" | "30d" | "all";
 
 type Props = {
@@ -104,17 +101,6 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   return (
     <main className="mx-auto max-w-[1440px] px-5 pb-16">
       <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
-        <span className="text-faint">query</span>
-        <span>pageviews</span>
-        <span className="text-faint">·</span>
-        <span>service: unrom</span>
-        <span className="text-faint">·</span>
-        <span className="text-faint">by</span>
-        <span className="text-fg">{GROUPS.find((g) => g.id === group)?.label}</span>
-        <span className="text-faint">·</span>
-        <span>
-          {day(from)} → {day(to)}
-        </span>
         <div className="flex items-center gap-0.5">
           {(["24h", "7d", "30d"] as const).map((id) => (
             <button
