@@ -105,6 +105,21 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     });
   }
 
+  const enableAll = () =>
+    setExcluded((prev) => {
+      const next = { ...prev };
+      delete next[group];
+      return next;
+    });
+
+  const disableAll = () => {
+    if (!series || group === "none") return;
+    const names = (series.categories ?? series.series.map((s) => ({ key: s.name }))).map(
+      (c) => c.key,
+    );
+    setExcluded((prev) => ({ ...prev, [group]: names }));
+  };
+
   const t = overview?.totals;
 
   return (
@@ -166,7 +181,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         ))}
       </div>
 
-      <div className="flex max-h-[104px] flex-wrap items-center gap-1.5 overflow-y-auto py-2">
+      <div className="flex items-start gap-2 py-2">
+        <div className="flex max-h-[104px] flex-1 flex-wrap items-center gap-1.5 overflow-y-auto">
         {legend.map(({ name, count, off }, i) =>
           group === "none" ? (
             <div
@@ -196,6 +212,17 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             <span className="text-faint">{fmt(count)}</span>
           </button>
           ),
+        )}
+        </div>
+        {group !== "none" && series && (
+          <div className="flex shrink-0 items-center gap-0.5 pt-1 font-mono text-[12px]">
+            <button onClick={enableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
+              include all
+            </button>
+            <button onClick={disableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
+              exclude all
+            </button>
+          </div>
         )}
       </div>
 
