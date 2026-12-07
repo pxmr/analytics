@@ -5,6 +5,7 @@ import { colorOf, fmt, type SeriesData } from "./api";
 
 type Props = {
   data: SeriesData | null;
+  colours?: Record<string, string>;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
@@ -20,7 +21,7 @@ const aligned = (data: SeriesData): uPlot.AlignedData => [
   ...data.series.map((s) => s.values),
 ];
 
-export function Chart({ data, onZoom, onReset }: Props) {
+export function Chart({ data, colours, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
@@ -30,7 +31,8 @@ export function Chart({ data, onZoom, onReset }: Props) {
   zoom.current = onZoom;
   reset.current = onReset;
 
-  const columns = data?.series.map((s) => s.name).join("|") ?? "";
+  const colourOfName = (name: string, i: number) => colours?.[name] ?? colorOf(name, i);
+  const columns = `${data?.series.map((s) => s.name).join("|") ?? ""}#${Object.values(colours ?? {}).join(",")}`;
 
   useEffect(() => {
     const el = host.current;
@@ -64,9 +66,9 @@ export function Chart({ data, onZoom, onReset }: Props) {
         { label: "time" },
         ...data.series.map((s, i) => ({
           label: s.name,
-          stroke: colorOf(s.name, i),
+          stroke: colourOfName(s.name, i),
           width: 1.5,
-          fill: colorOf(s.name, i) + "18",
+          fill: colourOfName(s.name, i) + "18",
           points: { show: false },
         })),
       ],
@@ -134,7 +136,7 @@ export function Chart({ data, onZoom, onReset }: Props) {
           .map((s, i) => ({
             name: s.name,
             value: s.values[tip.i] ?? 0,
-            colour: colorOf(s.name, i),
+            colour: colourOfName(s.name, i),
           }))
           .filter((r) => r.value > 0)
           .sort((a, b) => b.value - a.value)

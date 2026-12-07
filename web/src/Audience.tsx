@@ -96,6 +96,15 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     }));
   })();
 
+  // Colour by rank in the unfiltered category list, so excluding one value does
+  // not repaint the others.
+  const colours: Record<string, string> = {};
+  if (series?.categories) {
+    series.categories.forEach((c, i) => {
+      colours[c.key] = colorOf(c.key, i);
+    });
+  }
+
   const t = overview?.totals;
 
   return (
@@ -191,7 +200,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       </div>
 
       <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
-        <Chart data={series} onZoom={onZoom} onReset={onReset} />
+        <Chart data={series} colours={colours} onZoom={onZoom} onReset={onReset} />
         <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
           drag to zoom · double-click to reset
         </div>
