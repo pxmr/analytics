@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   api,
   colorOf,
@@ -47,6 +47,9 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const [excluded, setExcluded] = useState<Exclusions>({});
   const [group, setGroup] = useState<AudienceGroup>("none");
   const [stacked, setStacked] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const legendRef = useRef<HTMLDivElement>(null);
 
   const excludedKey = JSON.stringify(excluded);
 
@@ -120,6 +123,17 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     );
     setExcluded((prev) => ({ ...prev, [group]: names }));
   };
+
+  // One row by default; offer the rest only when the row actually overflows.
+  useEffect(() => {
+    const el = legendRef.current;
+    if (!el || expanded) return;
+    const check = () => setOverflowing(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [expanded, legend.length]);
 
   const t = overview?.totals;
 
@@ -218,13 +232,18 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         </div>
       </section>
 
-      <div className="flex items-start gap-2 py-2">
-        <div className="flex max-h-[104px] flex-1 flex-wrap items-center gap-1.5 overflow-y-auto">
+      <div className="flex items-center gap-2 py-2">
+        <div
+          ref={legendRef}
+          className={`flex min-w-0 flex-1 items-center gap-1.5 ${
+            expanded ? "max-h-[104px] flex-wrap overflow-y-auto" : "flex-nowrap overflow-hidden"
+          }`}
+        >
         {legend.map(({ name, count, off }, i) =>
           group === "none" ? (
             <div
               key={name}
-              className="flex items-center gap-1.5 rounded border border-line-2 bg-panel-2 px-2 py-1 font-mono text-[12px] text-fg"
+              className="flex shrink-0 items-center gap-1.5 rounded border border-line-2 bg-panel-2 px-2 py-1 font-mono text-[12px] text-fg"
             >
               <span
                 className="h-1.5 w-1.5 rounded-full"
@@ -237,7 +256,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           <button
             key={name}
             onClick={() => toggle(name)}
-            className={`flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
+            className={`flex shrink-0 items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
               off ? "border-line text-faint" : "border-line-2 bg-panel-2 text-fg"
             }`}
           >
@@ -251,8 +270,15 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           ),
         )}
         </div>
+        {(overflowing || expanded) && (
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[12px] text-muted hover:text-fg"
+          >
+            {expanded ? "collapse" : "expand"}
+          </button>
+        )}
       </div>
-
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Panel title="device" rows={overview?.device ?? []} total={t?.sessions ?? 0} />
