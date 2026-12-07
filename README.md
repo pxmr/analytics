@@ -51,6 +51,9 @@ service. Artwork comes from [Simple Icons](https://simpleicons.org) (CC0 1.0);
 the marks themselves are trademarks of their respective owners and are used
 only for identification, with no endorsement implied.
 
+Device glyphs (phone, laptop, monitor, tablet) come from
+[Lucide](https://lucide.dev) (ISC).
+
 Brands Simple Icons no longer ships (Windows, Edge, Bing, Yandex, Samsung
 Internet, Chromium) render a letter badge in their brand colour: our own
 letterform, deliberately not a redrawn logo.

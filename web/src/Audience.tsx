@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   api,
   colorOf,
@@ -10,7 +10,7 @@ import {
   type CountRow,
   type Exclusions,
 } from "./api";
-import { BrandIcon, browserIcon, osIcon, referrerIcon } from "./brands";
+import { BrandIcon, DeviceIcon, browserIcon, osIcon, referrerIcon } from "./brands";
 import { Chart } from "./Chart";
 
 const GROUPS: { id: AudienceGroup; label: string }[] = [
@@ -284,14 +284,19 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Panel title="device" rows={overview?.device ?? []} total={t?.sessions ?? 0} />
+        <Panel
+          title="device"
+          rows={overview?.device ?? []}
+          total={t?.sessions ?? 0}
+          icon={(k) => <DeviceIcon device={k} />}
+        />
         <Panel
           title="browser"
           rows={overview?.browser ?? []}
           total={t?.sessions ?? 0}
-          icon={browserIcon}
+          icon={(k) => <BrandIcon name={browserIcon(k)} />}
         />
-        <Panel title="os" rows={overview?.os ?? []} total={t?.sessions ?? 0} icon={osIcon} />
+        <Panel title="os" rows={overview?.os ?? []} total={t?.sessions ?? 0} icon={(k) => <BrandIcon name={osIcon(k)} />} />
         <Panel title="country" rows={overview?.country ?? []} total={t?.sessions ?? 0} />
       </div>
 
@@ -301,7 +306,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           rows={overview?.referrers ?? []}
           total={t?.views ?? 0}
           limit={8}
-          icon={referrerIcon}
+          icon={(k) => <BrandIcon name={referrerIcon(k)} />}
         />
         <Panel
           title="session depth"
@@ -343,7 +348,7 @@ function Panel({
   rows: CountRow[];
   total: number;
   limit?: number;
-  icon?: (key: string) => string | undefined;
+  icon?: (key: string) => ReactNode;
 }) {
   // A missing value is pinned last, so reserve the final row for it rather
   // than letting the limit cut it away.
@@ -369,7 +374,7 @@ function Panel({
             />
             {icon && (
               <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55">
-                <BrandIcon name={icon(r.key)} />
+                {icon(r.key)}
               </span>
             )}
             <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">

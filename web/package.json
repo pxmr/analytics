@@ -9,6 +9,7 @@
     "dev:host": "vite --port 5240 --strictPort --host 127.0.0.1"
   },
   "dependencies": {
+    "lucide-react": "^1.88.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "uplot": "^1.6.32"

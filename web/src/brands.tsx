@@ -1,3 +1,4 @@
+import { Laptop, Monitor, Smartphone, Tablet, type LucideIcon } from "lucide-react";
 import { ICON_PATHS } from "./icons";
 
 /**
@@ -100,6 +101,19 @@ export function osIcon(os: string): string | undefined {
   if (key === "unknown") return "unknown";
   if (key.startsWith("windows")) return "windows";
   return SYSTEMS[key];
+}
+
+const DEVICES: Record<string, LucideIcon> = {
+  mobile: Smartphone,
+  laptop: Laptop,
+  desktop: Monitor,
+  tablet: Tablet,
+};
+
+export function DeviceIcon({ device, size = 14 }: { device: string; size?: number }) {
+  const Icon = DEVICES[device.toLowerCase()];
+  if (!Icon) return <span style={{ width: size, height: size }} className="inline-block" />;
+  return <Icon size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function BrandIcon({ name, size = 14 }: { name?: string; size?: number }) {
