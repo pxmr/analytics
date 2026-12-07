@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
-import { colorOf, type SeriesData } from "./api";
+import { colorOf, fmt, type SeriesData } from "./api";
 
 type Props = {
   data: SeriesData | null;
@@ -23,9 +23,11 @@ const aligned = (data: SeriesData): uPlot.AlignedData => [
 
 export function Chart({ data, hidden, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const zoom = useRef(onZoom);
   const reset = useRef(onReset);
+  const [tip, setTip] = useState<{ i: number; left: number; top: number } | null>(null);
   zoom.current = onZoom;
   reset.current = onReset;
 
@@ -70,6 +72,16 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
         })),
       ],
       hooks: {
+        setCursor: [
+          (u) => {
+            const i = u.cursor.idx;
+            if (i == null || u.data[0][i] == null) {
+              setTip(null);
+              return;
+            }
+            setTip({ i, left: u.valToPos(u.data[0][i], "x"), top: u.cursor.top ?? 0 });
+          },
+        ],
         setSelect: [
           (u) => {
             const { left, width } = u.select;
@@ -114,5 +126,53 @@ export function Chart({ data, hidden, onZoom, onReset }: Props) {
   }, [hidden, data]);
 
 
-  return <div ref={host} className="w-full" />;
+  const rows =
+    tip && data
+      ? data.series
+          .map((s, i) => ({
+            name: s.name,
+            value: s.values[tip.i] ?? 0,
+            colour: colorOf(s.name, i),
+          }))
+          .filter((r) => r.value > 0 && !hidden.has(r.name))
+          .sort((a, b) => b.value - a.value)
+      : [];
+  const shown = rows.slice(0, 8);
+  const total = rows.reduce((a, r) => a + r.value, 0);
+  const maxLeft = (wrap.current?.clientWidth ?? 720) - 230;
+  const left = tip ? Math.min(Math.max(tip.left + 14, 8), Math.max(8, maxLeft)) : 0;
+
+  return (
+    <div ref={wrap} className="relative w-full">
+      <div ref={host} className="w-full" />
+      {tip && data && (
+        <div
+          className="pointer-events-none absolute z-10 w-[218px] rounded border border-line-2 bg-panel-2/95 p-2 font-mono text-[12px] shadow-lg backdrop-blur"
+          style={{ left, top: 8 }}
+        >
+          <div className="mb-1 border-b border-line pb-1 text-faint">
+            {new Date(data.x[tip.i] * 1000).toLocaleString("en-GB", {
+              weekday: "short",
+              day: "2-digit",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+            <span className="float-right text-fg/80">{fmt(total)}</span>
+          </div>
+          {shown.map((r) => (
+            <div key={r.name} className="flex items-center gap-1.5 py-[1px]">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: r.colour }} />
+              <span className="min-w-0 flex-1 truncate text-fg/85">{r.name}</span>
+              <span className="shrink-0 text-fg/80">{fmt(r.value)}</span>
+            </div>
+          ))}
+          {rows.length > shown.length && (
+            <div className="mt-1 text-faint">+{rows.length - shown.length} more</div>
+          )}
+          {rows.length === 0 && <div className="text-faint">no data in this bucket</div>}
+        </div>
+      )}
+    </div>
+  );
 }
