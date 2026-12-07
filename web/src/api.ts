@@ -1,28 +1,10 @@
-export type CountRow = { key: string; count: number; visitors?: number };
+export type CountRow = { key: string; count: number };
 
-export type Overview = {
-  from: number;
-  to: number;
-  scope: string | null;
-  interval: string;
-  step: number;
-  totals: { total: number; visitors: number; ips: number };
-  services: CountRow[];
-  client: CountRow[];
-  platform: CountRow[];
-  status: CountRow[];
-  country: CountRow[];
-  paths: CountRow[];
-  hasGeo: boolean;
+export type Meta = {
+  range: { min: number; max: number };
 };
 
 export type SeriesData = {
-  from: number;
-  to: number;
-  scope?: string | null;
-  group?: string;
-  interval: string;
-  step: number;
   x: number[];
   series: { name: string; total: number; values: number[] }[];
 };
@@ -43,15 +25,13 @@ export type AudienceOverview = {
   depth: CountRow[];
 };
 
-export type AudienceSeries = {
+export type AudienceSeries = SeriesData & {
   from: number;
   to: number;
   group?: AudienceGroup;
   categories?: number;
   interval: string;
   step: number;
-  x: number[];
-  series: { name: string; total: number; values: number[] }[];
 };
 
 export type AudienceGroup =
@@ -66,79 +46,21 @@ export type AudienceGroup =
   | "screen"
   | "query";
 
-export type Group = "service" | "platform" | "client" | "status";
-export type Mode = "count" | "share";
-
-export type Meta = {
-  services: { name: string; first_seen_ms: number; last_seen_ms: number }[];
-  range: { min: number; max: number };
-};
-
 async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return res.json() as Promise<T>;
 }
 
-/** Panel-row filters: dimension -> accepted values. AND across, OR within. */
-export type Filters = Record<string, string[]>;
-
-const fqs = (filters: Filters) =>
-  Object.entries(filters)
-    .flatMap(([dim, values]) => values.map((v) => `&f=${dim}:${encodeURIComponent(v)}`))
-    .join("");
-
-const qs = (from: number, to: number, scope: string, filters: Filters) =>
-  `from=${Math.round(from)}&to=${Math.round(to)}${
-    scope && scope !== "all" ? `&service=${encodeURIComponent(scope)}` : ""
-  }${fqs(filters)}`;
-
-export type RequestRow = {
-  ts_ms: number;
-  service: string;
-  method: string;
-  path: string;
-  status: number;
-  client_type: string;
-  client_reason: string;
-  platform: string | null;
-  country: string | null;
-  client_ip: string;
-  bytes: number | null;
-  duration_ms: number;
-};
+const qs = (from: number, to: number) =>
+  `from=${Math.round(from)}&to=${Math.round(to)}`;
 
 export const api = {
   meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
-  overview: (from: number, to: number, scope: string, filters: Filters, signal?: AbortSignal) =>
-    get<Overview>(`/api/overview?${qs(from, to, scope, filters)}`, signal),
-  series: (
-    from: number,
-    to: number,
-    group: Group,
-    scope: string,
-    filters: Filters,
-    signal?: AbortSignal,
-  ) => get<SeriesData>(`/api/series?${qs(from, to, scope, filters)}&group=${group}`, signal),
-  requests: (
-    from: number,
-    to: number,
-    scope: string,
-    filters: Filters,
-    limit: number,
-    signal?: AbortSignal,
-  ) =>
-    get<{ rows: RequestRow[]; limit: number }>(
-      `/api/requests?${qs(from, to, scope, filters)}&limit=${limit}`,
-      signal,
-    ),
   audienceOverview: (from: number, to: number, signal?: AbortSignal) =>
-    get<AudienceOverview>(`/api/audience/overview?${qs(from, to, "all", {})}`, signal),
+    get<AudienceOverview>(`/api/audience/overview?${qs(from, to)}`, signal),
   audienceSeries: (from: number, to: number, group: AudienceGroup, signal?: AbortSignal) =>
-    get<AudienceSeries>(
-      `/api/audience/series?${qs(from, to, "all", {})}&group=${group}`,
-      signal,
-    ),
+    get<AudienceSeries>(`/api/audience/series?${qs(from, to)}&group=${group}`, signal),
 };
 
 export const COLORS = [

@@ -6,7 +6,6 @@ import { colorOf, type SeriesData } from "./api";
 type Props = {
   data: SeriesData | null;
   hidden: Set<string>;
-  mode: "count" | "share";
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
@@ -16,25 +15,13 @@ const HEIGHT = 320;
 const axisFmt = (v: number) =>
   v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v));
 
-/**
- * Series overlaid from zero, not stacked: every line is its own magnitude.
- * Share mode turns each value into a percentage of that bucket's total.
- */
-function aligned(data: SeriesData, mode: "count" | "share"): uPlot.AlignedData {
-  if (mode === "count") return [data.x, ...data.series.map((s) => s.values)];
+/** Overlaid lines, one per kind, each drawn on its own from zero. */
+const aligned = (data: SeriesData): uPlot.AlignedData => [
+  data.x,
+  ...data.series.map((s) => s.values),
+];
 
-  const totals = data.x.map((_, i) =>
-    data.series.reduce((sum, s) => sum + s.values[i], 0),
-  );
-  return [
-    data.x,
-    ...data.series.map((s) =>
-      s.values.map((v, i) => (totals[i] ? (v / totals[i]) * 100 : 0)),
-    ),
-  ];
-}
-
-export function Chart({ data, hidden, mode, onZoom, onReset }: Props) {
+export function Chart({ data, hidden, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const zoom = useRef(onZoom);
@@ -42,8 +29,7 @@ export function Chart({ data, hidden, mode, onZoom, onReset }: Props) {
   zoom.current = onZoom;
   reset.current = onReset;
 
-  // Rebuild only when the columns or the scale change; otherwise just setData.
-  const columns = `${mode}|${data?.group ?? ""}|${data?.series.map((s) => s.name).join("|") ?? ""}`;
+  const columns = data?.series.map((s) => s.name).join("|") ?? "";
 
   useEffect(() => {
     const el = host.current;
@@ -54,10 +40,7 @@ export function Chart({ data, hidden, mode, onZoom, onReset }: Props) {
       height: HEIGHT,
       padding: [12, 12, 0, 0],
       cursor: { drag: { x: true, y: false, setScale: false }, points: { size: 6 } },
-      scales: {
-        x: { time: true },
-        y: mode === "share" ? { range: () => [0, 100] as [number, number] } : {},
-      },
+      scales: { x: { time: true } },
       legend: { show: false },
       axes: [
         {
@@ -71,8 +54,7 @@ export function Chart({ data, hidden, mode, onZoom, onReset }: Props) {
           stroke: "#6b6b75",
           font: "12px 'JetBrains Mono', ui-monospace, monospace",
           size: 44,
-          values: (_u, splits) =>
-            splits.map((v) => (mode === "share" ? `${Math.round(v)}%` : axisFmt(v))),
+          values: (_u, splits) => splits.map((v) => axisFmt(v)),
           grid: { stroke: "#1b1b1f", width: 1 },
           ticks: { stroke: "#29292f", width: 1 },
         },
@@ -101,7 +83,7 @@ export function Chart({ data, hidden, mode, onZoom, onReset }: Props) {
       },
     };
 
-    const p = new uPlot(opts, aligned(data, mode), el);
+    const p = new uPlot(opts, aligned(data), el);
     plot.current = p;
 
     const ro = new ResizeObserver(() => p.setSize({ width: el.clientWidth, height: HEIGHT }));
@@ -120,8 +102,8 @@ export function Chart({ data, hidden, mode, onZoom, onReset }: Props) {
 
   useEffect(() => {
     if (!plot.current || !data) return;
-    plot.current.setData(aligned(data, mode));
-  }, [data, mode]);
+    plot.current.setData(aligned(data));
+  }, [data]);
 
   useEffect(() => {
     const p = plot.current;

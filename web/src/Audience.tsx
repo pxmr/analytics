@@ -135,7 +135,8 @@ export function Audience({ from, to, onZoom, onReset }: Props) {
       </div>
 
       <section className="rounded border border-line bg-panel px-2 pt-2 pb-1">
-        <Chart data={series} hidden={hidden} mode="count" onZoom={onZoom} onReset={onReset} />      </section>
+        <Chart data={series} hidden={hidden} onZoom={onZoom} onReset={onReset} />
+      </section>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Panel title="device" rows={overview?.device ?? []} total={t?.sessions ?? 0} />
