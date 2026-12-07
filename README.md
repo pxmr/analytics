@@ -60,7 +60,12 @@ data/                    gitignored: local database, raw exports
 python3 scripts/umami-import.py     # data/umami/views.csv -> view table
 npm install
 npm run dev                         # api :8787, web :5173
+npm run dev:host                    # web pinned to 127.0.0.1:5240 for oneport
 ```
+
+With [oneport](https://github.com/pxmr/oneport) running and
+`"analytics.localhost": 5240` in its `proxy.json`, the fixed hostname is
+<http://analytics.localhost:9023>.
 
 The API reads `data/analytics.db` (override with `DB=...`) and caches each
 window for 15s.
