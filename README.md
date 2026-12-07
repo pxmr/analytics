@@ -44,6 +44,16 @@ it.
 - Panels: device, browser, OS, country, referrer, session depth, and pages with
   their titles.
 
+## Third-party marks
+
+The browser, OS and referrer panels show small logos to identify the named
+service. Artwork comes from [Simple Icons](https://simpleicons.org) (CC0 1.0);
+the marks themselves are trademarks of their respective owners and are used
+only for identification, with no endorsement implied.
+
+Brands with no available mark (Windows, Edge, Bing, Yandex, Samsung Internet,
+Chromium) deliberately render no icon rather than a stand-in or a redrawn mark.
+
 ## Layout
 
 ```

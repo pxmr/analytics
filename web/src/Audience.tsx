@@ -10,6 +10,7 @@ import {
   type CountRow,
   type Exclusions,
 } from "./api";
+import { BrandIcon, browserIcon, osIcon, referrerIcon } from "./brands";
 import { Chart } from "./Chart";
 
 const GROUPS: { id: AudienceGroup; label: string }[] = [
@@ -284,13 +285,24 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Panel title="device" rows={overview?.device ?? []} total={t?.sessions ?? 0} />
-        <Panel title="browser" rows={overview?.browser ?? []} total={t?.sessions ?? 0} />
-        <Panel title="os" rows={overview?.os ?? []} total={t?.sessions ?? 0} />
+        <Panel
+          title="browser"
+          rows={overview?.browser ?? []}
+          total={t?.sessions ?? 0}
+          icon={browserIcon}
+        />
+        <Panel title="os" rows={overview?.os ?? []} total={t?.sessions ?? 0} icon={osIcon} />
         <Panel title="country" rows={overview?.country ?? []} total={t?.sessions ?? 0} />
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <Panel title="referrer" rows={overview?.referrers ?? []} total={t?.views ?? 0} limit={8} />
+        <Panel
+          title="referrer"
+          rows={overview?.referrers ?? []}
+          total={t?.views ?? 0}
+          limit={8}
+          icon={referrerIcon}
+        />
         <Panel
           title="session depth"
           rows={(overview?.depth ?? []).map((r) => ({
@@ -325,11 +337,13 @@ function Panel({
   rows,
   total,
   limit = 10,
+  icon,
 }: {
   title: string;
   rows: CountRow[];
   total: number;
   limit?: number;
+  icon?: (key: string) => string | undefined;
 }) {
   const shown = rows.slice(0, limit);
   const max = shown[0]?.count ?? 1;
@@ -349,6 +363,11 @@ function Panel({
               className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
               style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
             />
+            {icon && (
+              <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55">
+                <BrandIcon name={icon(r.key)} />
+              </span>
+            )}
             <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
               {r.key === "??" ? "unknown" : r.key}
             </span>
