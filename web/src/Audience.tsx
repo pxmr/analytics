@@ -295,19 +295,28 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           title="device"
           rows={overview?.device ?? []}
           total={t?.sessions ?? 0}
+          unit="sessions"
           icon={(k) => <DeviceIcon device={k} />}
         />
         <Panel
           title="browser"
           rows={overview?.browser ?? []}
           total={t?.sessions ?? 0}
+          unit="sessions"
           icon={(k) => <BrandIcon name={browserIcon(k)} />}
         />
-        <Panel title="os" rows={overview?.os ?? []} total={t?.sessions ?? 0} icon={(k) => <BrandIcon name={osIcon(k)} />} />
+        <Panel
+          title="os"
+          rows={overview?.os ?? []}
+          total={t?.sessions ?? 0}
+          unit="sessions"
+          icon={(k) => <BrandIcon name={osIcon(k)} />}
+        />
         <Panel
           title="country"
           rows={overview?.country ?? []}
           total={t?.sessions ?? 0}
+          unit="sessions"
           icon={(k) => <CountryIcon code={k} />}
         />
       </div>
@@ -317,6 +326,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           title="referrer"
           rows={overview?.referrers ?? []}
           total={t?.views ?? 0}
+          unit="views"
           limit={8}
           icon={(k) => <BrandIcon name={referrerIcon(k)} />}
         />
@@ -327,6 +337,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             count: r.count,
           }))}
           total={t?.sessions ?? 0}
+          unit="sessions"
           limit={8}
         />
       </div>
@@ -355,12 +366,14 @@ function Panel({
   total,
   limit = 10,
   icon,
+  unit,
 }: {
   title: string;
   rows: CountRow[];
   total: number;
   limit?: number;
   icon?: (key: string) => ReactNode;
+  unit: "sessions" | "views";
 }) {
   // A missing value is pinned last, so reserve the final row for it rather
   // than letting the limit cut it away.
@@ -372,7 +385,7 @@ function Panel({
     <section className="rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">{title}</h2>
-        <span className="font-mono text-[12px] text-faint">{fmt(total)}</span>
+        <span className="font-mono text-[12px] text-faint">{unit}</span>
       </div>
       <div className="px-3 py-2">
         {shown.length === 0 && (
@@ -417,7 +430,7 @@ function Pages({
     <section className="rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">pages</h2>
-        <span className="font-mono text-[12px] text-faint">{fmt(total)} views</span>
+        <span className="font-mono text-[12px] text-faint">views</span>
       </div>
       <div className="px-3 py-2">
         {rows.slice(0, 16).map((r) => (
