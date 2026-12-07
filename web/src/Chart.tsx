@@ -6,6 +6,7 @@ import { colorOf, fmt, type SeriesData } from "./api";
 type Props = {
   data: SeriesData | null;
   colours?: Record<string, string>;
+  stacked?: boolean;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
@@ -21,7 +22,22 @@ const aligned = (data: SeriesData): uPlot.AlignedData => [
   ...data.series.map((s) => s.values),
 ];
 
-export function Chart({ data, colours, onZoom, onReset }: Props) {
+/** Stacked: each line is the running sum of the series below it, per bucket. */
+function stackedAligned(data: SeriesData): uPlot.AlignedData {
+  const len = data.x.length;
+  const acc = new Array(len).fill(0);
+  const columns = data.series.map((s) => {
+    const col = new Array(len);
+    for (let i = 0; i < len; i++) {
+      acc[i] += s.values[i];
+      col[i] = acc[i];
+    }
+    return col;
+  });
+  return [data.x, ...columns];
+}
+
+export function Chart({ data, colours, stacked, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
@@ -32,7 +48,7 @@ export function Chart({ data, colours, onZoom, onReset }: Props) {
   reset.current = onReset;
 
   const colourOfName = (name: string, i: number) => colours?.[name] ?? colorOf(name, i);
-  const columns = `${data?.series.map((s) => s.name).join("|") ?? ""}#${Object.values(colours ?? {}).join(",")}`;
+  const columns = `${data?.series.map((s) => s.name).join("|") ?? ""}#${Object.values(colours ?? {}).join(",")}#${stacked}`;
 
   useEffect(() => {
     const el = host.current;
@@ -67,11 +83,22 @@ export function Chart({ data, colours, onZoom, onReset }: Props) {
         ...data.series.map((s, i) => ({
           label: s.name,
           stroke: colourOfName(s.name, i),
-          width: 1.5,
-          fill: colourOfName(s.name, i) + "18",
+          width: stacked ? 1 : 1.5,
+          ...(stacked
+            ? i === 0
+              ? { fill: colourOfName(s.name, i) + "66" }
+              : {}
+            : { fill: colourOfName(s.name, i) + "18" }),
           points: { show: false },
         })),
       ],
+      bands: stacked
+        ? data.series.slice(1).map((s, i) => ({
+            series: [i + 2, i + 1] as [number, number],
+            fill: colourOfName(s.name, i + 1) + "66",
+            dir: -1 as const,
+          }))
+        : undefined,
       hooks: {
         setCursor: [
           (u) => {
@@ -96,7 +123,7 @@ export function Chart({ data, colours, onZoom, onReset }: Props) {
       },
     };
 
-    const p = new uPlot(opts, aligned(data), el);
+    const p = new uPlot(opts, stacked ? stackedAligned(data) : aligned(data), el);
     plot.current = p;
 
     const ro = new ResizeObserver(() => p.setSize({ width: el.clientWidth, height: HEIGHT }));
@@ -115,8 +142,8 @@ export function Chart({ data, colours, onZoom, onReset }: Props) {
 
   useEffect(() => {
     if (!plot.current || !data) return;
-    plot.current.setData(aligned(data));
-  }, [data]);
+    plot.current.setData(stacked ? stackedAligned(data) : aligned(data));
+  }, [data, stacked]);
 
 
   const daily = (data?.step ?? 0) >= 86400e3;

@@ -46,7 +46,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [excluded, setExcluded] = useState<Exclusions>({});
   const [group, setGroup] = useState<AudienceGroup>("none");
-  const [cumulative, setCumulative] = useState(false);
+  const [stacked, setStacked] = useState(false);
 
   const excludedKey = JSON.stringify(excluded);
 
@@ -121,23 +121,6 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     setExcluded((prev) => ({ ...prev, [group]: names }));
   };
 
-  // A running total per line, from the left edge of the window.
-  const shownSeries = (() => {
-    if (!series) return null;
-    if (!cumulative) return series;
-    return {
-      ...series,
-      series: series.series.map((s) => {
-        let running = 0;
-        return {
-          ...s,
-          values: s.values.map((v) => (running += v)),
-          total: running,
-        };
-      }),
-    };
-  })();
-
   const t = overview?.totals;
 
   return (
@@ -173,12 +156,12 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           )}
           <span className="pl-2">
             <button
-              onClick={() => setCumulative((v) => !v)}
+              onClick={() => setStacked((v) => !v)}
               className={`rounded px-2 py-0.5 transition-colors ${
-                cumulative ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+                stacked ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
               }`}
             >
-              cumulative
+              stacked
             </button>
           </span>
         </div>
@@ -256,7 +239,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       </div>
 
       <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
-        <Chart data={shownSeries} colours={colours} onZoom={onZoom} onReset={onReset} />
+        <Chart data={series} colours={colours} stacked={stacked} onZoom={onZoom} onReset={onReset} />
         <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
           drag to zoom · double-click to reset
         </div>
