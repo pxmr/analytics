@@ -143,8 +143,6 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             </button>
           )}
         </div>
-        <span className="text-faint">·</span>
-        <span>{overview?.interval ?? "…"} buckets</span>
       </div>
 
       <div className="grid grid-cols-2 gap-px border-b border-line bg-line md:grid-cols-5">
