@@ -27,14 +27,19 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
 const day = (ms: number) =>
   new Date(ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 
+type Preset = "24h" | "7d" | "30d" | "all";
+
 type Props = {
   from: number;
   to: number;
+  preset: string;
+  hasAll: boolean;
+  onPreset: (id: Preset) => void;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
 
-export function Audience({ from, to, onZoom, onReset }: Props) {
+export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }: Props) {
   const [overview, setOverview] = useState<AudienceOverview | null>(null);
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -92,6 +97,34 @@ export function Audience({ from, to, onZoom, onReset }: Props) {
         <span>
           {day(from)} → {day(to)}
         </span>
+        <div className="flex items-center gap-0.5">
+          {(["24h", "7d", "30d"] as const).map((id) => (
+            <button
+              key={id}
+              onClick={() => onPreset(id)}
+              className={`rounded px-1.5 py-0.5 transition-colors ${
+                preset === id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              {id}
+            </button>
+          ))}
+          {hasAll && (
+            <button
+              onClick={() => onPreset("all")}
+              className={`rounded px-1.5 py-0.5 transition-colors ${
+                preset === "all" ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              all
+            </button>
+          )}
+          {preset === "custom" && (
+            <button onClick={onReset} className="rounded border border-line px-1.5 py-0.5 text-accent">
+              reset
+            </button>
+          )}
+        </div>
         <span className="text-faint">·</span>
         <span>{overview?.interval ?? "…"} buckets</span>
       </div>
