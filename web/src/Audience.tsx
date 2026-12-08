@@ -176,7 +176,10 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   picks.forEach((value, i) => {
     matchColours[value] = colorOf(value, i);
   });
-  const matchColour = picks.length === 1 ? matchColours[picks[0]] : undefined;
+  // One pick keeps its own colour; several picks across dimensions form a
+  // single intersection, drawn in accent (same-dimension picks use `parts`).
+  const matchColour =
+    picks.length === 1 ? matchColours[picks[0]] : picks.length > 1 ? "#7dd3fc" : undefined;
   // Never draw a segment against a response from an older filter state: the
   // unfiltered rows have matched === count, which would paint every bar.
   const fresh = overview?.filters === filterSignature(included, excluded);
