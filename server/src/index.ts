@@ -227,26 +227,32 @@ app.get("/api/audience/overview", (c) => {
       );
       const matches = new Map(matched.map((r) => [String(r.key), Number(r.count)]));
 
-      // Several values of one dimension are disjoint, so each row can carry a
-      // segment per value. Selecting across dimensions does not split: the
-      // intersections overlap, and one segment is the honest shape.
-      const incDims = Object.keys(inc);
-      const multiDim = incDims.length === 1 ? incDims[0] : undefined;
+      // One segment per selected value, whatever dimension it belongs to, so a
+      // row can show "firefox" and "linux" as separate shares. They are
+      // marginals under the exclusions: two selections may overlap.
+      const incDims = Object.keys(inc).sort();
+      const order = incDims.flatMap((d) => inc[d]);
       const parts = new Map<string, { key: string; count: number }[]>();
-      if (multiDim && inc[multiDim].length > 1) {
+      for (const selDim of incDims) {
+        if (!inc[selDim].length) continue;
         const partRows = q(
-          `select ${expr} as key, ${AUD_GROUPS[multiDim]} as sel, ${agg} as count
-             from view where ts_ms >= ? and ts_ms <= ?${full.sql}
+          `select ${expr} as key, ${AUD_GROUPS[selDim]} as sel, ${agg} as count
+             from view where ts_ms >= ? and ts_ms <= ?${base.sql}
             group by 1, 2`,
           from,
           to,
-          ...full.params,
+          ...base.params,
         );
         for (const p of partRows) {
+          const value = String(p.sel);
+          if (!inc[selDim].includes(value)) continue;
           const key = String(p.key);
           if (!parts.has(key)) parts.set(key, []);
-          parts.get(key)!.push({ key: String(p.sel), count: Number(p.count) });
+          parts.get(key)!.push({ key: value, count: Number(p.count) });
         }
+      }
+      for (const list of parts.values()) {
+        list.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
       }
 
       return rows
