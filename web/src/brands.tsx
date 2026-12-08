@@ -21,6 +21,7 @@ import { ICON_PATHS } from "./icons";
 /** Official mark colours, used unmodified. */
 const COLOURS: Record<string, string> = {
   duckduckgo: "#de5833",
+  ecosia: "#008009",
   google: "#4285f4",
   telegram: "#26a5e4",
   brave: "#fb542b",
@@ -59,6 +60,7 @@ const BADGES: Record<string, { letter: string; colour: string }> = {
 
 const REFERRER_RULES: [RegExp, string][] = [
   [/duckduckgo/, "duckduckgo"],
+  [/ecosia/, "ecosia"],
   [/google/, "google"],
   [/telegram|t\.me/, "telegram"],
   [/brave/, "brave"],
