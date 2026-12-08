@@ -38,6 +38,15 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "title", label: "page title" },
 ];
 
+const filterSignature = (inc: Inclusions, exc: Exclusions) => {
+  const part = (map: Record<string, string[]>, join: string) =>
+    Object.keys(map)
+      .sort()
+      .map((d) => `${d}${join}${[...map[d]].sort().join(",")}`)
+      .join("|") || "-";
+  return `i:${part(inc, "=")};e:${part(exc, "!=")}`;
+};
+
 type Preset = "24h" | "7d" | "30d" | "all";
 
 type Props = {
@@ -159,11 +168,17 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     return () => ro.disconnect();
   }, [expanded, legend.length]);
 
-  // The colour of the bar segment: the selected value's mark when there is
-  // exactly one, accent when several values are ORed together.
-  const picks = Object.values(included).flat();
-  const matchColour =
-    picks.length === 1 ? colorOf(picks[0], 0) : picks.length > 1 ? "#7dd3fc" : undefined;
+  // One colour per selected value, by its position in the selection, so two
+  // values from the same dimension render as two distinct segments.
+  const picks = Object.entries(included).flatMap(([, values]) => values);
+  const matchColours: Record<string, string> = {};
+  picks.forEach((value, i) => {
+    matchColours[value] = colorOf(value, i);
+  });
+  const matchColour = picks.length === 1 ? matchColours[picks[0]] : undefined;
+  // Never draw a segment against a response from an older filter state: the
+  // unfiltered rows have matched === count, which would paint every bar.
+  const fresh = overview?.filters === filterSignature(included, excluded);
 
   const t = overview?.totals;
 
@@ -340,7 +355,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.device ?? []}
             total={overview?.panelTotals?.device ?? 0}
             dim="device"
-            matchColour={matchColour}
+            matchColour={fresh ? matchColour : undefined}
+            matchColours={fresh ? matchColours : undefined}
             selected={included.device ?? []}
             onSelect={toggleInclude}
             icon={(k) => <DeviceIcon device={k} />}
@@ -350,7 +366,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.browser ?? []}
             total={overview?.panelTotals?.browser ?? 0}
             dim="browser"
-            matchColour={matchColour}
+            matchColour={fresh ? matchColour : undefined}
+            matchColours={fresh ? matchColours : undefined}
             selected={included.browser ?? []}
             onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={browserIcon(k)} />}
@@ -360,7 +377,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.os ?? []}
             total={overview?.panelTotals?.os ?? 0}
             dim="os"
-            matchColour={matchColour}
+            matchColour={fresh ? matchColour : undefined}
+            matchColours={fresh ? matchColours : undefined}
             selected={included.os ?? []}
             onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={osIcon(k)} />}
@@ -370,7 +388,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             rows={overview?.country ?? []}
             total={overview?.panelTotals?.country ?? 0}
             dim="country"
-            matchColour={matchColour}
+            matchColour={fresh ? matchColour : undefined}
+            matchColours={fresh ? matchColours : undefined}
             selected={included.country ?? []}
             onSelect={toggleInclude}
             icon={(k) => <CountryIcon code={k} />}
@@ -396,7 +415,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             total={overview?.panelTotals?.referrer ?? 0}
             limit={8}
             dim="referrer"
-            matchColour={matchColour}
+            matchColour={fresh ? matchColour : undefined}
+            matchColours={fresh ? matchColours : undefined}
             selected={included.referrer ?? []}
             onSelect={toggleInclude}
             icon={(k) => <BrandIcon name={referrerIcon(k)} />}
@@ -431,6 +451,7 @@ function Panel({
   selected,
   onSelect,
   matchColour,
+  matchColours,
 }: {
   title: string;
   rows: CountRow[];
@@ -441,6 +462,7 @@ function Panel({
   selected?: string[];
   onSelect?: (dim: string, value: string) => void;
   matchColour?: string;
+  matchColours?: Record<string, string>;
 }) {
   // A missing value is pinned last, so reserve the final row for it rather
   // than letting the limit cut it away.
@@ -473,15 +495,35 @@ function Panel({
               className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
               style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
             />
-            {matchColour && (r.matched ?? 0) > 0 && (
-              <div
-                className="absolute inset-y-[3px] left-0 rounded-sm opacity-80"
-                style={{
-                  width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
-                  background: matchColour,
-                }}
-              />
-            )}
+            {r.parts && r.parts.length > 0
+              ? (() => {
+                  let left = 0;
+                  return r.parts!.map((p) => {
+                    const width = Math.min(100 - left, (p.count / max) * 100);
+                    const segment = (
+                      <div
+                        key={p.key}
+                        className="absolute inset-y-[3px] rounded-sm opacity-30"
+                        style={{
+                          left: `${left}%`,
+                          width: `${width}%`,
+                          background: matchColours?.[p.key] ?? "#7dd3fc",
+                        }}
+                      />
+                    );
+                    left += width;
+                    return segment;
+                  });
+                })()
+              : matchColour && (r.matched ?? 0) > 0 && (
+                  <div
+                    className="absolute inset-y-[3px] left-0 rounded-sm opacity-30"
+                    style={{
+                      width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
+                      background: matchColour,
+                    }}
+                  />
+                )}
             {icon && (
               <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55 select-none">
                 {icon(r.key)}

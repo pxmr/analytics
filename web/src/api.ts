@@ -1,4 +1,9 @@
-export type CountRow = { key: string; count: number; matched?: number };
+export type CountRow = {
+  key: string;
+  count: number;
+  matched?: number;
+  parts?: { key: string; count: number }[];
+};
 
 export type Meta = {
   range: { min: number; max: number };
@@ -13,6 +18,7 @@ export type SeriesData = {
 export type AudienceOverview = {
   from: number;
   to: number;
+  filters: string;
   interval: string;
   step: number;
   totals: { views: number; sessions: number; visits: number; bounces: number; pagesPerSession: number };

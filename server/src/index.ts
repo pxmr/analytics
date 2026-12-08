@@ -227,12 +227,38 @@ app.get("/api/audience/overview", (c) => {
       );
       const matches = new Map(matched.map((r) => [String(r.key), Number(r.count)]));
 
+      // Several values of one dimension are disjoint, so each row can carry a
+      // segment per value. Selecting across dimensions does not split: the
+      // intersections overlap, and one segment is the honest shape.
+      const incDims = Object.keys(inc);
+      const multiDim = incDims.length === 1 ? incDims[0] : undefined;
+      const parts = new Map<string, { key: string; count: number }[]>();
+      if (multiDim && inc[multiDim].length > 1) {
+        const partRows = q(
+          `select ${expr} as key, ${AUD_GROUPS[multiDim]} as sel, ${agg} as count
+             from view where ts_ms >= ? and ts_ms <= ?${full.sql}
+            group by 1, 2`,
+          from,
+          to,
+          ...full.params,
+        );
+        for (const p of partRows) {
+          const key = String(p.key);
+          if (!parts.has(key)) parts.set(key, []);
+          parts.get(key)!.push({ key: String(p.sel), count: Number(p.count) });
+        }
+      }
+
       return rows
-        .map((r) => ({
-          key: String(r.key),
-          count: Number(r.count),
-          matched: matches.get(String(r.key)) ?? 0,
-        }))
+        .map((r) => {
+          const key = String(r.key);
+          return {
+            key,
+            count: Number(r.count),
+            matched: matches.get(key) ?? 0,
+            ...(parts.has(key) ? { parts: parts.get(key) } : {}),
+          };
+        })
         .sort(byCount);
     };
 
@@ -278,6 +304,7 @@ app.get("/api/audience/overview", (c) => {
     return {
       from,
       to,
+      filters: key,
       interval: label,
       step,
       totals: {
