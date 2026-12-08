@@ -29,6 +29,7 @@ export type AudienceOverview = {
   browser: CountRow[];
   os: CountRow[];
   country: CountRow[];
+  screen: CountRow[];
   language: CountRow[];
   depth: CountRow[];
 };

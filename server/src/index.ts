@@ -282,6 +282,7 @@ app.get("/api/audience/overview", (c) => {
       browser: dimTotal("browser", "sessions"),
       os: dimTotal("os", "sessions"),
       country: dimTotal("country", "sessions"),
+      screen: dimTotal("screen", "sessions"),
       referrer: dimTotal("referrer", "views"),
     };
 
@@ -321,6 +322,7 @@ app.get("/api/audience/overview", (c) => {
       browser: group("coalesce(browser, 'unknown')", "sessions", "browser"),
       os: group("coalesce(os, 'unknown')", "sessions", "os"),
       country: group("coalesce(country, '??')", "sessions", "country"),
+      screen: group("coalesce(screen, 'unknown')", "sessions", "screen"),
       language: group("coalesce(language, 'unknown')", "sessions", "language"),
       depth,
     };

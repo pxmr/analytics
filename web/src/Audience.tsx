@@ -349,7 +349,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
           sessions
         </h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Panel
             title="device"
             rows={overview?.device ?? []}
@@ -393,6 +393,16 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             selected={included.country ?? []}
             onSelect={toggleInclude}
             icon={(k) => <CountryIcon code={k} />}
+          />
+          <Panel
+            title="screen"
+            rows={overview?.screen ?? []}
+            total={overview?.panelTotals?.screen ?? 0}
+            dim="screen"
+            matchColour={fresh ? matchColour : undefined}
+            matchColours={fresh ? matchColours : undefined}
+            selected={included.screen ?? []}
+            onSelect={toggleInclude}
           />
           <Panel
             title="session depth"
