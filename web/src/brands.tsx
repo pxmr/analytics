@@ -1,5 +1,12 @@
 import * as FLAGS from "country-flag-icons/react/3x2";
-import { Laptop, Monitor, Smartphone, Tablet, type LucideIcon } from "lucide-react";
+import {
+  Laptop,
+  Monitor,
+  MousePointer2,
+  Smartphone,
+  Tablet,
+  type LucideIcon,
+} from "lucide-react";
 import { ICON_PATHS } from "./icons";
 
 /**
@@ -85,6 +92,10 @@ const SYSTEMS: Record<string, string> = {
   "mac os": "apple",
   "chrome os": "googlechrome",
 };
+
+export function DirectIcon({ size = 14 }: { size?: number }) {
+  return <MousePointer2 size={size} strokeWidth={1.75} aria-hidden="true" />;
+}
 
 export function referrerIcon(domain: string): string | undefined {
   const key = domain.toLowerCase();

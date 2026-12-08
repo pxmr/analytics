@@ -16,6 +16,7 @@ import {
   BrandIcon,
   CountryIcon,
   DeviceIcon,
+  DirectIcon,
   ScreenIcon,
   browserIcon,
   osIcon,
@@ -456,7 +457,9 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.referrer ?? []}
             onSelect={toggleInclude}
-            icon={(k) => <BrandIcon name={referrerIcon(k)} />}
+            icon={(k) =>
+              k === "(direct)" ? <DirectIcon /> : <BrandIcon name={referrerIcon(k)} />
+            }
           />
           <div className="xl:col-span-2">
             <Pages rows={overview?.paths ?? []} total={t?.views ?? 0} />
