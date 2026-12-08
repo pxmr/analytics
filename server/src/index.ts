@@ -105,8 +105,14 @@ const dimKey = (byDim: Record<string, string[]>, join: string) =>
     .map((d) => `${d}${join}${byDim[d].join(",")}`)
     .join("|") || "-";
 
-/** include=device:mobile — positive selection; AND across dims, OR within one. */
-function inclusionSql(byDim: Record<string, string[]>, skip?: string) {
+/** include=device:mobile — positive selection. op decides how the dimensions
+ *  combine: AND narrows, OR takes the union. Values inside one dimension are
+ *  always ORed. */
+function inclusionSql(
+  byDim: Record<string, string[]>,
+  skip?: string,
+  op: "and" | "or" = "and",
+) {
   const parts: string[] = [];
   const params: string[] = [];
   for (const dim of Object.keys(byDim).sort()) {
@@ -116,7 +122,9 @@ function inclusionSql(byDim: Record<string, string[]>, skip?: string) {
     parts.push(`${AUD_GROUPS[dim]} IN (${values.map(() => "?").join(",")})`);
     params.push(...values);
   }
-  return { sql: parts.length ? " and " + parts.join(" and ") : "", params };
+  if (!parts.length) return { sql: "", params };
+  const joined = parts.join(op === "or" ? " or " : " and ");
+  return { sql: ` and ${op === "or" ? `(${joined})` : joined}`, params };
 }
 
 /** exclude=device:mobile — negative selection, applied the same way. */
@@ -141,9 +149,10 @@ function audienceWindow(c: {
   const scoped = service && service !== "all";
   const scopeSql = scoped ? " and service = ?" : "";
   const scopeParams = scoped ? [service as string] : [];
+  const op = c.req.query("op") === "or" ? "or" : "and";
   const inc = byDimOf(c, "include");
   const exc = byDimOf(c, "exclude");
-  const included = inclusionSql(inc);
+  const included = inclusionSql(inc, undefined, op);
   const excluded = exclusionSql(exc);
   return {
     from,
@@ -152,20 +161,21 @@ function audienceWindow(c: {
     scopeParams,
     where: scopeSql + included.sql + excluded.sql,
     params: [...scopeParams, ...included.params, ...excluded.params],
-    key: `i:${dimKey(inc, "=")};e:${dimKey(exc, "!=")}`,
+    key: `i:${dimKey(inc, "=")};op:${op};e:${dimKey(exc, "!=")}`,
     inc,
     exc,
+    op,
   };
 }
 
 app.get("/api/audience/overview", (c) => {
-  const { from, to, scopeSql, scopeParams, key, inc, exc } = audienceWindow(c);
+  const { from, to, scopeSql, scopeParams, key, inc, exc, op } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
 
   // A panel ignores the include/exclude of its own dimension, so an active
   // selection can still be widened from the panel it came from.
   const whereFor = (skip?: string) => {
-    const i = inclusionSql(inc, skip);
+    const i = inclusionSql(inc, skip, op);
     const e = exclusionSql(exc, skip);
     return { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
   };
@@ -269,7 +279,7 @@ app.get("/api/audience/overview", (c) => {
     };
 
     const dimTotal = (dim: string, by: "views" | "sessions") => {
-      const i = inclusionSql({}, dim);
+      const i = inclusionSql({}, dim, op);
       const e = exclusionSql(exc, dim);
       const w = { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
       return Number(
@@ -386,7 +396,7 @@ app.get("/api/audience/series", (c) => {
       // it would contribute and be re-enabled.
       // The chip list for this dimension ignores its own include/exclude, so an
       // active selection can still be widened or removed.
-      const self = inclusionSql(inc, group);
+      const self = inclusionSql(inc, group, op);
       const selfEx = exclusionSql(exc, group);
       const all = q(
         `select ${AUD_GROUPS[group]} as key, count(*) as count

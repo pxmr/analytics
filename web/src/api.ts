@@ -45,6 +45,7 @@ export type AudienceSeries = SeriesData & {
 
 export type Exclusions = Record<string, string[]>;
 export type Inclusions = Record<string, string[]>;
+export type IncludeOp = "and" | "or";
 
 export type AudienceGroup =
   | "none"
@@ -83,10 +84,11 @@ export const api = {
     to: number,
     included: Inclusions,
     excluded: Exclusions,
+    op: IncludeOp,
     signal?: AbortSignal,
   ) =>
     get<AudienceOverview>(
-      `/api/audience/overview?${qs(from, to)}${fqs2("include", included)}${fqs2("exclude", excluded)}`,
+      `/api/audience/overview?${qs(from, to)}${fqs2("include", included)}${fqs2("exclude", excluded)}&op=${op}`,
       signal,
     ),
   audienceSeries: (
@@ -95,10 +97,11 @@ export const api = {
     group: AudienceGroup,
     included: Inclusions,
     excluded: Exclusions,
+    op: IncludeOp,
     signal?: AbortSignal,
   ) =>
     get<AudienceSeries>(
-      `/api/audience/series?${qs(from, to)}&group=${group}${fqs2("include", included)}${fqs2("exclude", excluded)}`,
+      `/api/audience/series?${qs(from, to)}&group=${group}${fqs2("include", included)}${fqs2("exclude", excluded)}&op=${op}`,
       signal,
     ),
 };

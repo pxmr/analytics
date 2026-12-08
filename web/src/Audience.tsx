@@ -9,6 +9,7 @@ import {
   type AudienceSeries,
   type CountRow,
   type Exclusions,
+  type IncludeOp,
   type Inclusions,
 } from "./api";
 import {
@@ -39,13 +40,13 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "title", label: "page title" },
 ];
 
-const filterSignature = (inc: Inclusions, exc: Exclusions) => {
+const filterSignature = (inc: Inclusions, exc: Exclusions, op: IncludeOp) => {
   const part = (map: Record<string, string[]>, join: string) =>
     Object.keys(map)
       .sort()
       .map((d) => `${d}${join}${[...map[d]].sort().join(",")}`)
       .join("|") || "-";
-  return `i:${part(inc, "=")};e:${part(exc, "!=")}`;
+  return `i:${part(inc, "=")};op:${op};e:${part(exc, "!=")}`;
 };
 
 type Preset = "24h" | "7d" | "30d" | "all";
@@ -65,6 +66,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [excluded, setExcluded] = useState<Exclusions>({});
   const [included, setIncluded] = useState<Inclusions>({});
+  const [op, setOp] = useState<IncludeOp>("and");
   const [group, setGroup] = useState<AudienceGroup>("none");
   const [stacked, setStacked] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -77,8 +79,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   useEffect(() => {
     const ac = new AbortController();
     Promise.all([
-      api.audienceOverview(from, to, included, excluded, ac.signal),
-      api.audienceSeries(from, to, group, included, excluded, ac.signal),
+      api.audienceOverview(from, to, included, excluded, op, ac.signal),
+      api.audienceSeries(from, to, group, included, excluded, op, ac.signal),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -88,7 +90,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     return () => ac.abort();
     // excluded is serialised: its identity changes on every toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, group, excludedKey, includedKey]);
+  }, [from, to, group, excludedKey, includedKey, op]);
 
   /** Every clickable chip is an exclusion applied to the whole query. In the
    *  ungrouped view the chips are metrics, not values, so they do not toggle. */
@@ -182,7 +184,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     picks.length === 1 ? matchColours[picks[0]] : picks.length > 1 ? "#7dd3fc" : undefined;
   // Never draw a segment against a response from an older filter state: the
   // unfiltered rows have matched === count, which would paint every bar.
-  const fresh = overview?.filters === filterSignature(included, excluded);
+  const fresh = overview?.filters === filterSignature(included, excluded, op);
 
   const t = overview?.totals;
 
@@ -228,24 +230,6 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
                 stacked
               </button>
             </span>
-          )}
-          {Object.entries(included).flatMap(([dim, values]) =>
-            values.map((v) => (
-              <button
-                key={`${dim}:${v}`}
-                onClick={() => toggleInclude(dim, v)}
-                title="remove filter"
-                className="ml-1 flex items-center gap-1 rounded bg-accent/15 px-1.5 py-0.5 text-accent hover:bg-accent/25"
-              >
-                {dim}={v}
-                <span className="text-accent/70">×</span>
-              </button>
-            )),
-          )}
-          {hasIncludes && (
-            <button onClick={clearIncludes} className="ml-1 text-faint hover:text-fg">
-              clear filters
-            </button>
           )}
         </div>
       </div>
@@ -348,6 +332,40 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           </div>
         )}
       </div>
+
+      {hasIncludes && (
+        <div className="mt-4 flex flex-wrap items-center gap-1 font-mono text-[12px]">
+          {Object.entries(included).map(([dim, values], gi) => (
+            <span key={dim} className="ml-1 flex items-center gap-1">
+              {gi > 0 && (
+                <button
+                  onClick={() => setOp(op === "and" ? "or" : "and")}
+                  title="switch AND / OR"
+                  className="rounded px-1 py-0.5 text-accent/70 uppercase hover:text-accent"
+                >
+                  {op}
+                </button>
+              )}
+              {values.map((v, vi) => (
+                <span key={v} className="flex items-center gap-1">
+                  {vi > 0 && <span className="text-faint">or</span>}
+                  <button
+                    onClick={() => toggleInclude(dim, v)}
+                    title="remove filter"
+                    className="flex items-center gap-1 rounded bg-accent/15 px-1.5 py-0.5 text-accent hover:bg-accent/25"
+                  >
+                    {dim}={v}
+                    <span className="text-accent/70">×</span>
+                  </button>
+                </span>
+              ))}
+            </span>
+          ))}
+          <button onClick={clearIncludes} className="ml-1 text-faint hover:text-fg">
+            clear filters
+          </button>
+        </div>
+      )}
 
       <div className="mt-6">
         <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
