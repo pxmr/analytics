@@ -67,6 +67,9 @@ const BROWSERS: Record<string, string> = {
   firefox: "firefox",
   safari: "safari",
   opera: "opera",
+  // Umami's `ios` browser value is the residual iOS WebKit stack: CriOS and
+  // FxiOS get their own labels, and ~83% of iOS requests are plain Safari.
+  // The OS card keeps the Apple mark; this one means the browser.
   ios: "safari",
   "edge-chromium": "edge",
   yandexbrowser: "yandex",
