@@ -68,6 +68,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
   const [excluded, setExcluded] = useState<Exclusions>({});
   const [included, setIncluded] = useState<Inclusions>({});
   const [op, setOp] = useState<IncludeOp>("and");
+  const [sort, setSort] = useState<"global" | "filtered">("global");
   const [group, setGroup] = useState<AudienceGroup>("none");
   const [stacked, setStacked] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -370,6 +371,20 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         ) : (
           <span className="text-faint">no filters</span>
         )}
+        <span className="ml-auto flex items-center gap-0.5">
+          <span className="text-faint">sort</span>
+          {(["global", "filtered"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => setSort(m)}
+              className={`rounded px-1 py-0.5 ${
+                sort === m ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              {m}
+            </button>
+          ))}
+        </span>
       </div>
 
       <div className="mt-6">
@@ -386,6 +401,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.device ?? []}
             onSelect={toggleInclude}
+            sort={sort}
             icon={(k) => <DeviceIcon device={k} />}
           />
           <Panel
@@ -397,6 +413,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.browser ?? []}
             onSelect={toggleInclude}
+            sort={sort}
             icon={(k) => <BrandIcon name={browserIcon(k)} />}
           />
           <Panel
@@ -408,6 +425,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.os ?? []}
             onSelect={toggleInclude}
+            sort={sort}
             icon={(k) => <BrandIcon name={osIcon(k)} />}
           />
           <Panel
@@ -419,6 +437,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.country ?? []}
             onSelect={toggleInclude}
+            sort={sort}
             icon={(k) => <CountryIcon code={k} />}
           />
           <Panel
@@ -430,6 +449,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.screen ?? []}
             onSelect={toggleInclude}
+            sort={sort}
             icon={(k) => <ScreenIcon value={k} />}
           />
           <Panel
@@ -457,6 +477,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.referrer ?? []}
             onSelect={toggleInclude}
+            sort={sort}
             icon={(k) =>
               k === "(direct)" ? <DirectIcon /> : <BrandIcon name={referrerIcon(k)} />
             }
@@ -468,6 +489,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
               dim="path"
               selected={included.path ?? []}
               onSelect={toggleInclude}
+              sort={sort}
               matchColour={fresh ? matchColour : undefined}
               matchColours={fresh ? matchColours : undefined}
             />
@@ -500,6 +522,7 @@ function Panel({
   onSelect,
   matchColour,
   matchColours,
+  sort = "global",
 }: {
   title: string;
   rows: CountRow[];
@@ -511,12 +534,17 @@ function Panel({
   onSelect?: (dim: string, value: string) => void;
   matchColour?: string;
   matchColours?: Record<string, string>;
+  sort?: "global" | "filtered";
 }) {
   // A missing value is pinned last, so reserve the final row for it rather
   // than letting the limit cut it away.
   const unknown = rows.find((r) => r.key === "unknown" || r.key === "??");
   const known = unknown ? rows.filter((r) => r !== unknown) : rows;
-  const shown = [...known.slice(0, unknown ? limit - 1 : limit), ...(unknown ? [unknown] : [])];
+  const ordered =
+    sort === "filtered"
+      ? [...known].sort((a, b) => (b.matched ?? 0) - (a.matched ?? 0) || b.count - a.count)
+      : known;
+  const shown = [...ordered.slice(0, unknown ? limit - 1 : limit), ...(unknown ? [unknown] : [])];
   const max = shown[0]?.count ?? 1;
   return (
     <section className="rounded border border-line bg-panel">
@@ -610,6 +638,7 @@ function Pages({
   onSelect,
   matchColour,
   matchColours,
+  sort = "global",
 }: {
   rows: (CountRow & { title: string | null })[];
   total: number;
@@ -618,6 +647,7 @@ function Pages({
   onSelect?: (dim: string, value: string) => void;
   matchColour?: string;
   matchColours?: Record<string, string>;
+  sort?: "global" | "filtered";
 }) {
   const shown = rows.slice(0, 16);
   const max = shown[0]?.count ?? 1;
