@@ -304,23 +304,30 @@ app.get("/api/audience/overview", (c) => {
       country: dimTotal("country", "sessions"),
       screen: dimTotal("screen", "sessions"),
       referrer: dimTotal("referrer", "views"),
+      path: dimTotal("path", "views"),
     };
 
-    const paths = q(
-      `select path as key,
-              (select x.title from view x
-                where x.path = v.path and x.ts_ms >= ? and x.ts_ms <= ?
-                  and x.title is not null
-                order by x.ts_ms desc limit 1) as title,
-              count(*) as count
-         from view v where v.ts_ms >= ? and v.ts_ms <= ?${all.sql.replace(/view\./g, "v.")}
-        group by 1 order by 3 desc limit 30`,
-      from,
-      to,
-      from,
-      to,
-      ...all.params,
-    );
+    const pathRows = group("path", "views", "path", 16);
+    const titles = pathRows.length
+      ? q(
+          `select v.path as key,
+                  (select x.title from view x
+                    where x.path = v.path and x.ts_ms >= ? and x.ts_ms <= ?
+                      and x.title is not null
+                    order by x.ts_ms desc limit 1) as title
+             from view v
+            where v.ts_ms >= ? and v.ts_ms <= ?
+              and v.path in (${pathRows.map(() => "?").join(",")})
+            group by 1`,
+          from,
+          to,
+          from,
+          to,
+          ...pathRows.map((r) => r.key),
+        )
+      : [];
+    const titleByPath = new Map(titles.map((t) => [String(t.key), t.title]));
+    const paths = pathRows.map((r) => ({ ...r, title: titleByPath.get(r.key) ?? null }));
 
     return {
       from,

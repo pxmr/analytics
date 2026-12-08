@@ -22,7 +22,7 @@ export type AudienceOverview = {
   interval: string;
   step: number;
   totals: { views: number; sessions: number; visits: number; bounces: number; pagesPerSession: number };
-  paths: { key: string; title: string | null; count: number }[];
+  paths: (CountRow & { title: string | null })[];
   panelTotals: Record<string, number>;
   referrers: CountRow[];
   device: CountRow[];

@@ -462,7 +462,15 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             }
           />
           <div className="xl:col-span-2">
-            <Pages rows={overview?.paths ?? []} total={t?.views ?? 0} />
+            <Pages
+              rows={overview?.paths ?? []}
+              total={overview?.panelTotals?.path ?? 0}
+              dim="path"
+              selected={included.path ?? []}
+              onSelect={toggleInclude}
+              matchColour={fresh ? matchColour : undefined}
+              matchColours={fresh ? matchColours : undefined}
+            />
           </div>
         </div>
       </div>
@@ -597,38 +605,91 @@ function Panel({
 function Pages({
   rows,
   total,
+  dim,
+  selected,
+  onSelect,
+  matchColour,
+  matchColours,
 }: {
-  rows: { key: string; title: string | null; count: number }[];
+  rows: (CountRow & { title: string | null })[];
   total: number;
+  dim?: string;
+  selected?: string[];
+  onSelect?: (dim: string, value: string) => void;
+  matchColour?: string;
+  matchColours?: Record<string, string>;
 }) {
-  const max = rows[0]?.count ?? 1;
+  const shown = rows.slice(0, 16);
+  const max = shown[0]?.count ?? 1;
   return (
     <section className="rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">pages</h2>
-
       </div>
       <div className="px-3 py-2">
-        {rows.slice(0, 16).map((r) => (
-          <div key={r.key} className="relative flex items-center gap-2 py-[3px]">
-            <div
-              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
-              style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-            />
-            <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
-              {r.key}
-            </span>
-            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
-              {r.title ?? ""}
-            </span>
-            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
-              {fmt(r.count)}
-            </span>
-            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
-              {pct(r.count, total)}
-            </span>
-          </div>
-        ))}
+        {shown.map((r) => {
+          const active = dim ? (selected ?? []).includes(r.key) : false;
+          const filtering = (selected ?? []).length > 0;
+          const dimmed = filtering && !active;
+          const Row = onSelect ? "button" : "div";
+          return (
+            <Row
+              key={r.key}
+              onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
+              className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
+                onSelect ? "hover:bg-panel-2" : ""
+              } ${dimmed ? "opacity-40" : ""}`}
+            >
+              <div className="absolute inset-y-[3px] right-0 left-0">
+                <div
+                  className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
+                  style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+                />
+                {r.parts && r.parts.length > 0
+                  ? (() => {
+                      let left = 0;
+                      return r.parts!.map((p) => {
+                        const width = Math.min(100 - left, (p.count / max) * 100);
+                        const segment = (
+                          <div
+                            key={p.key}
+                            className="absolute inset-y-0 rounded-sm opacity-30"
+                            style={{
+                              left: `${left}%`,
+                              width: `${width}%`,
+                              background: matchColours?.[p.key] ?? "#7dd3fc",
+                            }}
+                          />
+                        );
+                        left += width;
+                        return segment;
+                      });
+                    })()
+                  : matchColour && (r.matched ?? 0) > 0 && (
+                      <div
+                        className="absolute inset-y-0 left-0 rounded-sm opacity-30"
+                        style={{
+                          width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
+                          background: matchColour,
+                        }}
+                      />
+                    )}
+              </div>
+              <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
+                {r.key}
+              </span>
+              <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
+                {r.title ?? ""}
+              </span>
+              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+                {fmt(r.count)}
+              </span>
+              <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+                {pct(r.count, total)}
+              </span>
+            </Row>
+          );
+        })}
       </div>
     </section>
   );
