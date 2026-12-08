@@ -15,6 +15,7 @@ import {
   BrandIcon,
   CountryIcon,
   DeviceIcon,
+  ScreenIcon,
   browserIcon,
   osIcon,
   referrerIcon,
@@ -403,6 +404,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             matchColours={fresh ? matchColours : undefined}
             selected={included.screen ?? []}
             onSelect={toggleInclude}
+            icon={(k) => <ScreenIcon value={k} />}
           />
           <Panel
             title="session depth"

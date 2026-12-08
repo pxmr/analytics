@@ -121,6 +121,24 @@ export function CountryIcon({ code, size = 14 }: { code: string; size?: number }
   );
 }
 
+/** Drawn at its real aspect ratio, fitted in the icon box. Never guesses a
+ *  device class from two numbers. */
+export function ScreenIcon({ value, size = 14 }: { value: string; size?: number }) {
+  if (value === "unknown") return <BrandIcon name="unknown" size={size} />;
+  const match = /^(\d+)x(\d+)$/.exec(value);
+  if (!match) return <span style={{ width: size, height: size }} className="inline-block" />;
+  const w = Number(match[1]);
+  const h = Number(match[2]);
+  const scale = Math.max(w, h);
+  const width = Math.max(3, Math.round((w / scale) * size));
+  const height = Math.max(3, Math.round((h / scale) * size));
+  return (
+    <span className="inline-flex select-none items-center justify-center" style={{ width: size, height: size }}>
+      <span className="rounded-[1px] border border-current" style={{ width, height }} />
+    </span>
+  );
+}
+
 const DEVICES: Record<string, LucideIcon> = {
   mobile: Smartphone,
   laptop: Laptop,
