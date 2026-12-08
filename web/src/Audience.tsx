@@ -451,7 +451,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             title="referrer"
             rows={overview?.referrers ?? []}
             total={overview?.panelTotals?.referrer ?? 0}
-            limit={8}
+            limit={16}
             dim="referrer"
             matchColour={fresh ? matchColour : undefined}
             matchColours={fresh ? matchColours : undefined}

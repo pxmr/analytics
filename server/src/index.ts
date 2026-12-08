@@ -337,7 +337,12 @@ app.get("/api/audience/overview", (c) => {
       },
       paths,
       panelTotals,
-      referrers: group("coalesce(nullif(referrer_domain, ''), '(direct)')", "views", "referrer"),
+      referrers: group(
+        "coalesce(nullif(referrer_domain, ''), '(direct)')",
+        "views",
+        "referrer",
+        16,
+      ),
       device: group("coalesce(device, 'unknown')", "sessions", "device"),
       browser: group("coalesce(browser, 'unknown')", "sessions", "browser"),
       os: group("coalesce(os, 'unknown')", "sessions", "os"),
