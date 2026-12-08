@@ -240,29 +240,33 @@ app.get("/api/audience/overview", (c) => {
       // One segment per selected value, whatever dimension it belongs to, so a
       // row can show "firefox" and "linux" as separate shares. They are
       // marginals under the exclusions: two selections may overlap.
+      // Segments are exclusive and ordered: each selected value counts only the
+      // sessions not already claimed by an earlier selection, so the segments
+      // never double-count and never add up past the bar.
       const incDims = Object.keys(inc).sort();
-      const order = incDims.flatMap((d) => inc[d]);
       const parts = new Map<string, { key: string; count: number }[]>();
+      const previous: { dim: string; value: string }[] = [];
       for (const selDim of incDims) {
-        if (!inc[selDim].length) continue;
-        const partRows = q(
-          `select ${expr} as key, ${AUD_GROUPS[selDim]} as sel, ${agg} as count
-             from view where ts_ms >= ? and ts_ms <= ?${base.sql}
-            group by 1, 2`,
-          from,
-          to,
-          ...base.params,
-        );
-        for (const p of partRows) {
-          const value = String(p.sel);
-          if (!inc[selDim].includes(value)) continue;
-          const key = String(p.key);
-          if (!parts.has(key)) parts.set(key, []);
-          parts.get(key)!.push({ key: value, count: Number(p.count) });
+        for (const value of inc[selDim]) {
+          const extra = previous.map((p) => ` and ${AUD_GROUPS[p.dim]} != ?`).join("");
+          const partRows = q(
+            `select ${expr} as key, ${agg} as count
+               from view where ts_ms >= ? and ts_ms <= ?${base.sql}${extra}
+                 and ${AUD_GROUPS[selDim]} = ?
+              group by 1`,
+            from,
+            to,
+            ...base.params,
+            ...previous.map((p) => p.value),
+            value,
+          );
+          for (const r of partRows) {
+            const key = String(r.key);
+            if (!parts.has(key)) parts.set(key, []);
+            parts.get(key)!.push({ key: value, count: Number(r.count) });
+          }
+          previous.push({ dim: selDim, value });
         }
-      }
-      for (const list of parts.values()) {
-        list.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
       }
 
       return rows

@@ -519,6 +519,10 @@ function Panel({
         )}
         {shown.map((r) => {
           const active = dim ? (selected ?? []).includes(r.key) : false;
+          // In the panel whose dimension is filtered, only the selected values
+          // stay active; the rest read as disabled.
+          const filtering = (selected ?? []).length > 0;
+          const dimmed = filtering && !active;
           const Row = onSelect ? "button" : "div";
           return (
           <Row
@@ -526,7 +530,7 @@ function Panel({
             onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
             className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
               onSelect ? "hover:bg-panel-2" : ""
-            } ${active ? "text-accent" : ""}`}
+            } ${dimmed ? "opacity-40" : ""}`}
           >
             <div
               className={`absolute inset-y-[3px] right-0 ${icon ? "left-6" : "left-0"}`}
@@ -570,11 +574,7 @@ function Panel({
                 {icon(r.key)}
               </span>
             )}
-            <span
-              className={`relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] ${
-                active ? "text-accent" : "text-fg/90"
-              }`}
-            >
+            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
               {r.key === "??" ? "unknown" : r.key}
             </span>
             <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
