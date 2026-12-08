@@ -333,8 +333,9 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         )}
       </div>
 
-      {hasIncludes && (
-        <div className="mt-4 flex flex-wrap items-center gap-1 font-mono text-[12px]">
+      {/* Always rendered: reserving the row means a selection never shifts the
+          cards below it. */}
+      <div className="mt-4 flex min-h-[26px] flex-wrap items-center gap-1 font-mono text-[12px]">
           {Object.entries(included).map(([dim, values], gi) => (
             <span key={dim} className="ml-1 flex items-center gap-1">
               {gi > 0 && (
@@ -361,11 +362,14 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
               ))}
             </span>
           ))}
+        {hasIncludes ? (
           <button onClick={clearIncludes} className="ml-1 text-faint hover:text-fg">
             clear filters
           </button>
-        </div>
-      )}
+        ) : (
+          <span className="text-faint">no filters</span>
+        )}
+      </div>
 
       <div className="mt-6">
         <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
@@ -525,38 +529,42 @@ function Panel({
             } ${active ? "text-accent" : ""}`}
           >
             <div
-              className="absolute inset-y-[3px] left-0 rounded-sm bg-line/60"
-              style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-            />
-            {r.parts && r.parts.length > 0
-              ? (() => {
-                  let left = 0;
-                  return r.parts!.map((p) => {
-                    const width = Math.min(100 - left, (p.count / max) * 100);
-                    const segment = (
-                      <div
-                        key={p.key}
-                        className="absolute inset-y-[3px] rounded-sm opacity-30"
-                        style={{
-                          left: `${left}%`,
-                          width: `${width}%`,
-                          background: matchColours?.[p.key] ?? "#7dd3fc",
-                        }}
-                      />
-                    );
-                    left += width;
-                    return segment;
-                  });
-                })()
-              : matchColour && (r.matched ?? 0) > 0 && (
-                  <div
-                    className="absolute inset-y-[3px] left-0 rounded-sm opacity-30"
-                    style={{
-                      width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
-                      background: matchColour,
-                    }}
-                  />
-                )}
+              className={`absolute inset-y-[3px] right-0 ${icon ? "left-6" : "left-0"}`}
+            >
+              <div
+                className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
+                style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+              />
+              {r.parts && r.parts.length > 0
+                ? (() => {
+                    let left = 0;
+                    return r.parts!.map((p) => {
+                      const width = Math.min(100 - left, (p.count / max) * 100);
+                      const segment = (
+                        <div
+                          key={p.key}
+                          className="absolute inset-y-0 rounded-sm opacity-30"
+                          style={{
+                            left: `${left}%`,
+                            width: `${width}%`,
+                            background: matchColours?.[p.key] ?? "#7dd3fc",
+                          }}
+                        />
+                      );
+                      left += width;
+                      return segment;
+                    });
+                  })()
+                : matchColour && (r.matched ?? 0) > 0 && (
+                    <div
+                      className="absolute inset-y-0 left-0 rounded-sm opacity-30"
+                      style={{
+                        width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
+                        background: matchColour,
+                      }}
+                    />
+                  )}
+            </div>
             {icon && (
               <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55 select-none">
                 {icon(r.key)}
