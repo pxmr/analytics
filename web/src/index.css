@@ -10,7 +10,8 @@
   --color-muted: #8b8b94;
   --color-faint: #5c5c66;
   --color-accent: #7dd3fc;
-  --font-mono: "SFMono-Regular", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
 }
 
 html,
@@ -23,7 +24,7 @@ body {
   margin: 0;
   background: var(--color-ink);
   color: var(--color-fg);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
@@ -43,7 +44,7 @@ body {
 }
 
 .uplot {
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 .uplot .u-legend {
   display: none;

@@ -43,12 +43,26 @@ it.
 - KPIs: pageviews, sessions, visits, pages per session, bounce.
 - Panels: device, browser, OS, country, referrer, session depth, and pages with
   their titles.
+- Browser, OS and country values are labelled by meaning: `crios` reads as
+  Chrome (iOS), `ios` as Safari (iOS), `ios-webview` as in-app browser,
+  `mac os` as macOS, `chrome os` as ChromeOS, and country codes as names
+  (`CN` as China). The raw token stays the filter key.
 
 ## Third-party marks
 
 The browser, OS and referrer panels show small logos to identify the named
-service. Artwork comes from [Simple Icons](https://simpleicons.org) (CC0 1.0);
-the marks themselves are trademarks of their respective owners and are used
+service. Browser marks come from
+[browser-logos](https://github.com/alrra/browser-logos) (MIT; see
+`web/src/assets/browser/LICENSE`); OS marks come from
+[SVG Logos](https://github.com/gilbarbara/logos) (CC0; see
+`web/src/assets/os/LICENSE`). Two OS marks come from Wikimedia Commons: the
+Windows 7 flag (`web/src/assets/os/windows7.SOURCE.md`) and the macOS Finder
+face (`web/src/assets/os/macos.SOURCE.md`), both public domain and both
+trademarks of their owners. Referrer marks come from
+[theSVG](https://github.com/glincker/thesvg) (MIT; see
+`web/src/assets/referrer/LICENSE`), except the AyuGram and exteraGram app icons
+from their official repositories (see `web/src/assets/referrer/SOURCE.md`).
+The marks themselves are trademarks of their respective owners and are used
 only for identification, with no endorsement implied.
 
 Device glyphs (phone, laptop, monitor, tablet) come from
@@ -56,9 +70,8 @@ Device glyphs (phone, laptop, monitor, tablet) come from
 [country-flag-icons](https://github.com/catamphetamine/country-flag-icons) (MIT);
 national flags are public-domain symbols, not trademarks.
 
-Brands Simple Icons no longer ships (Windows, Edge, Bing, Yandex, Samsung
-Internet, Chromium) render a letter badge in their brand colour: our own
-letterform, deliberately not a redrawn logo.
+Unknown values use a neutral “?” badge: our own letterform, deliberately not a
+redrawn logo.
 
 ## Layout
 

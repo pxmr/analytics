@@ -6,6 +6,7 @@ import { colorOf, fmt, type SeriesData } from "./api";
 type Props = {
   data: SeriesData | null;
   colours?: Record<string, string>;
+  labelOf?: (name: string) => string;
   stacked?: boolean;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
@@ -37,7 +38,7 @@ function stackedAligned(data: SeriesData): uPlot.AlignedData {
   return [data.x, ...columns];
 }
 
-export function Chart({ data, colours, stacked, onZoom, onReset }: Props) {
+export function Chart({ data, colours, labelOf, stacked, onZoom, onReset }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
@@ -64,14 +65,14 @@ export function Chart({ data, colours, stacked, onZoom, onReset }: Props) {
       axes: [
         {
           stroke: "#6b6b75",
-          font: "12px ui-sans-serif, system-ui, sans-serif",
+          font: "12px 'Geist Variable', ui-sans-serif, system-ui, sans-serif",
           grid: { stroke: "#1b1b1f", width: 1 },
           ticks: { stroke: "#29292f", width: 1 },
           gap: 6,
         },
         {
           stroke: "#6b6b75",
-          font: "12px 'JetBrains Mono', ui-monospace, monospace",
+          font: "12px 'Geist Mono Variable', ui-monospace, monospace",
           size: 44,
           values: (_u, splits) => splits.map((v) => axisFmt(v)),
           grid: { stroke: "#1b1b1f", width: 1 },
@@ -81,7 +82,7 @@ export function Chart({ data, colours, stacked, onZoom, onReset }: Props) {
       series: [
         { label: "time" },
         ...data.series.map((s, i) => ({
-          label: s.name,
+          label: labelOf ? labelOf(s.name) : s.name,
           stroke: colourOfName(s.name, i),
           width: stacked ? 1 : 1.5,
           ...(stacked
@@ -162,6 +163,7 @@ export function Chart({ data, colours, stacked, onZoom, onReset }: Props) {
       ? data.series
           .map((s, i) => ({
             name: s.name,
+            label: labelOf ? labelOf(s.name) : s.name,
             value: s.values[tip.i] ?? 0,
             colour: colourOfName(s.name, i),
           }))
@@ -188,7 +190,7 @@ export function Chart({ data, colours, stacked, onZoom, onReset }: Props) {
           {shown.map((r) => (
             <div key={r.name} className="flex items-center gap-1.5 py-[1px]">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: r.colour }} />
-              <span className="min-w-0 flex-1 truncate text-fg/85">{r.name}</span>
+              <span className="min-w-0 flex-1 truncate text-fg/85">{r.label}</span>
               <span className="shrink-0 text-fg/80">{fmt(r.value)}</span>
             </div>
           ))}

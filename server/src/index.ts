@@ -364,7 +364,7 @@ app.get("/api/audience/overview", (c) => {
 });
 
 app.get("/api/audience/series", (c) => {
-  const { from, to, where, params, key, inc, exc, scopeSql, scopeParams } = audienceWindow(c);
+  const { from, to, where, params, key, inc, exc, op, scopeSql, scopeParams } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
   const groupParam = c.req.query("group") ?? "none";
   const group = AUD_GROUPS[groupParam] ? groupParam : "none";

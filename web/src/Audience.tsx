@@ -13,15 +13,16 @@ import {
   type Inclusions,
 } from "./api";
 import {
-  BrandIcon,
   CountryIcon,
   DeviceIcon,
-  DirectIcon,
   ScreenIcon,
-  browserIcon,
-  osIcon,
-  referrerIcon,
 } from "./brands";
+import { BrowserIcon } from "./browsers";
+import { browserLabel } from "./browser-data";
+import { OsIcon } from "./os";
+import { osLabel } from "./os-data";
+import { countryLabel } from "./countries";
+import { ReferrerIcon } from "./referrers";
 import { Chart } from "./Chart";
 
 const GROUPS: { id: AudienceGroup; label: string }[] = [
@@ -120,6 +121,16 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
 
   const clearIncludes = () => setIncluded({});
   const hasIncludes = Object.keys(included).length > 0;
+
+  /** Raw tokens stay the filter keys; the screen shows what they mean. */
+  const displayValue = (dim: string, value: string) =>
+    dim === "browser"
+      ? browserLabel(value)
+      : dim === "os"
+        ? osLabel(value)
+        : dim === "country"
+          ? countryLabel(value)
+          : value;
 
   const legend: { name: string; count: number; off: boolean }[] = (() => {
     if (!series) return [];
@@ -276,6 +287,15 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         <Chart
           data={series}
           colours={colours}
+          labelOf={
+            group === "browser"
+              ? browserLabel
+              : group === "os"
+                ? osLabel
+                : group === "country"
+                  ? countryLabel
+                  : undefined
+          }
           stacked={stacked && group !== "none"}
           onZoom={onZoom}
           onReset={onReset}
@@ -302,7 +322,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ background: colorOf(name, i) }}
               />
-              {name}
+              {displayValue(group, name)}
               <span className="text-faint">{fmt(count)}</span>
             </div>
           ) : (
@@ -317,7 +337,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
               className="h-1.5 w-1.5 rounded-full"
               style={{ background: off ? "#3a3a42" : colorOf(name, i) }}
             />
-            {name}
+            {displayValue(group, name)}
             <span className="text-faint">{fmt(count)}</span>
           </button>
           ),
@@ -354,10 +374,10 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
                   {vi > 0 && <span className="text-faint">or</span>}
                   <button
                     onClick={() => toggleInclude(dim, v)}
-                    title="remove filter"
+                    title={`remove filter: ${dim}=${v}`}
                     className="flex items-center gap-1 rounded bg-accent/15 px-1.5 py-0.5 text-accent hover:bg-accent/25"
                   >
-                    {dim}={v}
+                    {dim}={displayValue(dim, v)}
                     <span className="text-accent/70">×</span>
                   </button>
                 </span>
@@ -414,7 +434,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             selected={included.browser ?? []}
             onSelect={toggleInclude}
             sort={sort}
-            icon={(k) => <BrandIcon name={browserIcon(k)} />}
+            label={browserLabel}
+            icon={(k) => <BrowserIcon value={k} />}
           />
           <Panel
             title="os"
@@ -426,7 +447,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             selected={included.os ?? []}
             onSelect={toggleInclude}
             sort={sort}
-            icon={(k) => <BrandIcon name={osIcon(k)} />}
+            label={osLabel}
+            icon={(k) => <OsIcon value={k} />}
           />
           <Panel
             title="country"
@@ -438,6 +460,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             selected={included.country ?? []}
             onSelect={toggleInclude}
             sort={sort}
+            label={countryLabel}
             icon={(k) => <CountryIcon code={k} />}
           />
           <Panel
@@ -478,9 +501,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             selected={included.referrer ?? []}
             onSelect={toggleInclude}
             sort={sort}
-            icon={(k) =>
-              k === "(direct)" ? <DirectIcon /> : <BrandIcon name={referrerIcon(k)} />
-            }
+            icon={(k) => <ReferrerIcon domain={k} />}
           />
           <div className="xl:col-span-2">
             <Pages
@@ -517,6 +538,7 @@ function Panel({
   total,
   limit = 10,
   icon,
+  label,
   dim,
   selected,
   onSelect,
@@ -529,6 +551,7 @@ function Panel({
   total: number;
   limit?: number;
   icon?: (key: string) => ReactNode;
+  label?: (key: string) => string;
   dim?: string;
   selected?: string[];
   onSelect?: (dim: string, value: string) => void;
@@ -609,12 +632,12 @@ function Panel({
                   )}
             </div>
             {icon && (
-              <span className="relative z-10 flex w-4 shrink-0 justify-center text-fg/55 select-none">
+              <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center text-fg/55 select-none">
                 {icon(r.key)}
               </span>
             )}
             <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
-              {r.key === "??" ? "unknown" : r.key}
+              {label ? label(r.key) : r.key === "??" ? "unknown" : r.key}
             </span>
             <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
               {fmt(r.count)}
