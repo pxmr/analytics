@@ -9,7 +9,7 @@ export default defineConfig({
     // oneport maps analytics.localhost:9023 here; Vite blocks unknown hosts.
     allowedHosts: [".localhost"],
     proxy: {
-      "/api": "http://localhost:8787",
+      "/api": "http://127.0.0.1:8787",
     },
   },
 });
