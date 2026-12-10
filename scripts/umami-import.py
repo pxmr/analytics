@@ -6,9 +6,10 @@ script reads one export, writes one local table, and touches nothing else.
 
     ssh ... 'docker exec umami-db-1 psql ... --csv -c "COPY (...) TO STDOUT"' \
       > data/umami/views.csv
-    python3 scripts/umami-import.py
+    python3 scripts/umami-import.py --src data/umami/views.csv --db data/analytics.db
 """
 
+import argparse
 import csv
 import os
 import sqlite3
@@ -66,17 +67,17 @@ def text(value: str):
     return value or None
 
 
-def main() -> None:
-    if not os.path.exists(SRC):
-        sys.exit(f"missing {SRC}")
-    if not os.path.exists(DB):
-        sys.exit(f"missing {DB}")
+def main(src: str, db: str) -> None:
+    if not os.path.exists(src):
+        sys.exit(f"missing {src}")
+    parent = os.path.dirname(os.path.abspath(db))
+    os.makedirs(parent, exist_ok=True)
 
-    conn = sqlite3.connect(DB)
+    conn = sqlite3.connect(db)
     conn.executescript(SCHEMA)
 
     rows = []
-    with open(SRC, newline="", encoding="utf-8") as f:
+    with open(src, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             rows.append((
                 ts_ms(row["created_at"]),
@@ -114,4 +115,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--src", default=SRC, help="CSV export path")
+    parser.add_argument("--db", default=DB, help="SQLite database path")
+    args = parser.parse_args()
+    main(args.src, args.db)

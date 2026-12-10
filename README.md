@@ -99,6 +99,17 @@ With [oneport](https://github.com/pxmr/oneport) running and
 The API reads `data/analytics.db` (override with `DB=...`) and caches each
 window for 15s.
 
+## Deploy
+
+The `Dockerfile` builds the web bundle and runs the Hono API plus static files
+in one container. The API binds `127.0.0.1` by default; set `HOST=0.0.0.0` in a
+container. `STATIC_DIR` defaults to `web/dist`.
+
+`scripts/umami-refresh.sh` exports the live Umami Postgres into a temp SQLite
+`view` DB, atomically replaces the old one, and restarts the container. It runs
+from the edge host on a timer; see `edge/stacks/analytics`. The collector's
+`event` DB is a separate source and is not read by this screen.
+
 ## Status
 
 Prototype view, running locally on real data (5,069 pageviews, 1,795 sessions,

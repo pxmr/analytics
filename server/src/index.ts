@@ -1,6 +1,8 @@
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { DatabaseSync } from "node:sqlite";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -505,6 +507,19 @@ app.get("/api/audience/series", (c) => {
   return c.json(body);
 });
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT) || 8787 }, (info) => {
-  console.log(`api on http://localhost:${info.port}  db=${DB_PATH}`);
-});
+const STATIC_DIR = process.env.STATIC_DIR ?? path.join(ROOT, "web", "dist");
+if (existsSync(STATIC_DIR)) {
+  app.get("/", serveStatic({ root: STATIC_DIR, path: "index.html" }));
+  app.get("/*", serveStatic({ root: STATIC_DIR }));
+}
+
+serve(
+  {
+    fetch: app.fetch,
+    hostname: process.env.HOST ?? "127.0.0.1",
+    port: Number(process.env.PORT) || 8787,
+  },
+  (info) => {
+    console.log(`api on http://${info.address}:${info.port}  db=${DB_PATH}`);
+  },
+);
