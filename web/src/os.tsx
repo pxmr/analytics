@@ -10,11 +10,12 @@ export function OsIcon({
 }) {
   const mark = osMeaning(value)?.mark ?? { kind: "unknown" };
   if (mark.kind === "image") {
+    const side = Math.round(size * (mark.scale ?? 1));
     return (
       <img
         src={mark.src}
-        width={size}
-        height={size}
+        width={side}
+        height={side}
         alt=""
         aria-hidden="true"
         className="inline-block object-contain select-none"

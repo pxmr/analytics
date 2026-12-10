@@ -30,10 +30,11 @@ const OS: Record<string, OsMeaning> = {
   // the current flag above, so a future version does not rewrite this one.
   "windows 7": { label: "Windows 7", mark: markImage(windows7Logo) },
   linux: { label: "Linux", mark: markImage(linuxLogo) },
-  ios: { label: "iOS", mark: markImage(appleLogo) },
-  // The Finder face is the desktop shorthand; iOS keeps the Apple mark.
-  "mac os": { label: "macOS", mark: markImage(macosLogo) },
-  macos: { label: "macOS", mark: markImage(macosLogo) },
+  ios: { label: "iOS", mark: markImage(appleLogo, 0.85) },
+  // The Finder PNG has transparent padding; scale it up so the visible tile
+  // matches the other marks.
+  "mac os": { label: "macOS", mark: markImage(macosLogo, 1.15) },
+  macos: { label: "macOS", mark: markImage(macosLogo, 1.15) },
   "chrome os": { label: "ChromeOS", mark: markImage(chromeLogo) },
   unknown: { label: "Unknown", mark: { kind: "unknown" } },
 };
