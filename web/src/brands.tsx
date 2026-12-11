@@ -54,6 +54,14 @@ export function CountryIcon({ code, size = 14 }: { code: string; size?: number }
   );
 }
 
+/** Presentation only; the raw `WxH` token stays the filter key. */
+export function screenLabel(value: string | null | undefined): string {
+  if (!value) return "Unknown";
+  if (value === "unknown") return "Unknown";
+  const match = /^(\d+)[xX](\d+)$/.exec(value);
+  return match ? `${match[1]} × ${match[2]}` : value;
+}
+
 /** Drawn at its real aspect ratio, fitted in the icon box. Never guesses a
  *  device class from two numbers. */
 export function ScreenIcon({ value, size = 14 }: { value: string; size?: number }) {
@@ -78,6 +86,19 @@ const DEVICES: Record<string, LucideIcon> = {
   desktop: Monitor,
   tablet: Tablet,
 };
+
+const DEVICE_LABELS: Record<string, string> = {
+  mobile: "Mobile",
+  laptop: "Laptop",
+  desktop: "Desktop",
+  tablet: "Tablet",
+};
+
+/** Presentation only; the raw device token stays the filter key. */
+export function deviceLabel(value: string | null | undefined): string {
+  if (!value) return "Unknown";
+  return DEVICE_LABELS[value.toLowerCase()] ?? value;
+}
 
 export function DeviceIcon({ device, size = 14 }: { device: string; size?: number }) {
   const Icon = DEVICES[device.toLowerCase()];

@@ -5,6 +5,9 @@ import "strings"
 // Coarse client classification. The rule order matters: the first matching
 // token wins, so specific crawlers are listed before generic words.
 //
+// Known gap: the "Mozlila ... Bulid ... Moblie" webshell scanner UA is not
+// matched below and is currently classified human. See TODO.md.
+//
 // This is a stored decision, not a gate: client_type and client_reason are
 // written on every row so a verdict can be explained later. Changing the list
 // is a re-ingest, never a migration.

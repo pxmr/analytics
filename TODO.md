@@ -56,6 +56,17 @@ Ordered by what unblocks the most. Nothing here is a bug; the app works.
 
 ## Known and accepted
 
+- Bot traffic is not filtered. The
+  `Mozlila/5.0 (Linux; Android 7.0; SM-G892A Bulid/NRD90M; wv) ... Moblie Safari`
+  user agent is a known webshell scanner, not a browser. It sends a
+  `google.com` referer and probes for `cache.php`, `.env`, `wp-config`, and
+  similar files. The collector's UA-only rules currently label it `human`
+  because `mozlila`/`bulid`/`moblie` are not in `collector/classify.go`.
+  Keeping it in the raw data is deliberate. If filtering is added later, do it
+  as a classifier rule and re-ingest, not by rewriting rows.
+  Sources: [Trunc](https://trunc.org/learning/the-mozlila-user-agent-bot),
+  [Duggan](https://dugganusa.com/post/mozlila-user-agent-webshell-scanner-public-scripts),
+  [Wordfence](https://www.wordfence.com/blog/2023/01/holiday-attack-spikes-target-ancient-vulnerabilities-and-hidden-webshells/).
 - Country, screen and language splits are long-tail (94 / 398 / 95 values).
   Panels show the top values by default and expand to a scrollable full list;
   the chart remains uncapped.

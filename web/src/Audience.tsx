@@ -17,6 +17,8 @@ import {
   CountryIcon,
   DeviceIcon,
   ScreenIcon,
+  deviceLabel,
+  screenLabel,
 } from "./brands";
 import { BrowserIcon } from "./browsers";
 import { browserLabel } from "./browser-data";
@@ -128,13 +130,17 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         ? osLabel(value)
         : dim === "country"
           ? countryLabel(value)
-          : dim === "depth"
-            ? value === "unknown"
-              ? "unknown"
-              : Number(value) === 1
-                ? "1 page"
-                : `${value} pages`
-            : value;
+          : dim === "device"
+            ? deviceLabel(value)
+            : dim === "screen"
+              ? screenLabel(value)
+              : dim === "depth"
+                ? value === "unknown"
+                  ? "unknown"
+                  : Number(value) === 1
+                    ? "1 page"
+                    : `${value} pages`
+                : value;
 
   const legend: { name: string; count: number; selected: boolean }[] = (() => {
     if (!series) return [];
@@ -303,7 +309,11 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
                 ? osLabel
                 : group === "country"
                   ? countryLabel
-                  : undefined
+                  : group === "device"
+                    ? deviceLabel
+                    : group === "screen"
+                      ? screenLabel
+                      : undefined
           }
           stacked={stacked && group !== "none"}
           onZoom={onZoom}
@@ -436,6 +446,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             selected={filters.device?.values ?? []}
             not={filters.device?.not ?? false}
             onSelect={toggleValue}
+            label={deviceLabel}
             icon={(k) => <DeviceIcon device={k} />}
           />
           <Panel
@@ -487,6 +498,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             selected={filters.screen?.values ?? []}
             not={filters.screen?.not ?? false}
             onSelect={toggleValue}
+            label={screenLabel}
             icon={(k) => <ScreenIcon value={k} />}
           />
           <Panel

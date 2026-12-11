@@ -57,8 +57,10 @@ it.
 - Browser, OS and country values are labelled by meaning: `crios` reads as
   Chrome (iOS), `ios` as Safari (iOS), `ios-webview` as iOS WebView,
   `chromium-webview` as Android WebView, `mac os` as macOS, `chrome os` as
-  ChromeOS, and country codes as names (`CN` as China). The raw token stays the
-  filter key; labels describe the stored signature, not the product behind it.
+  ChromeOS, and country codes as names (`CN` as China). Device values are only
+  capitalized (`mobile` → `Mobile`), and screen values are formatted as
+  `1920 × 1080`. The raw token stays the filter key; labels describe the stored
+  signature, not the product behind it.
 
 ## Third-party marks
 
