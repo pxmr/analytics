@@ -73,6 +73,20 @@ const AUD_GROUPS: Record<string, string> = {
   region: "coalesce(nullif(region, ''), 'unknown')",
   referrer_path: "coalesce(nullif(referrer_path, ''), '(direct)')",
   title: "coalesce(nullif(title, ''), '(no title)')",
+  depth: "coalesce(cast(depth as text), 'unknown')",
+};
+
+/** Dimensions that have a panel, and whether the panel counts views or
+ *  sessions. The panel endpoint returns all rows for an expanded card. */
+const PANEL_DIMS: Record<string, { by: "views" | "sessions" }> = {
+  device: { by: "sessions" },
+  browser: { by: "sessions" },
+  os: { by: "sessions" },
+  country: { by: "sessions" },
+  screen: { by: "sessions" },
+  depth: { by: "sessions" },
+  referrer: { by: "views" },
+  path: { by: "views" },
 };
 
 /** exclude=device:mobile — an exclusion applies to every dimension and panel,
@@ -81,7 +95,9 @@ const AUD_GROUPS: Record<string, string> = {
 const isUnknown = (key: string) => key === "??" || key.toLowerCase() === "unknown";
 
 const byCount = (a: { key: string; count: number }, b: { key: string; count: number }) =>
-  Number(isUnknown(a.key)) - Number(isUnknown(b.key)) || b.count - a.count;
+  Number(isUnknown(a.key)) - Number(isUnknown(b.key)) ||
+  b.count - a.count ||
+  (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
 function byDimOf(
   c: { req: { queries: (k: string) => string[] | undefined } },
@@ -174,11 +190,10 @@ app.get("/api/audience/overview", (c) => {
   const { from, to, scopeSql, scopeParams, key, inc, exc, op } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
 
-  // A panel ignores the include/exclude of its own dimension, so an active
-  // selection can still be widened from the panel it came from.
-  const whereFor = (skip?: string) => {
-    const i = inclusionSql(inc, skip, op);
-    const e = exclusionSql(exc, skip);
+  // The full filter, used for the totals and the depth distribution.
+  const whereFor = () => {
+    const i = inclusionSql(inc, undefined, op);
+    const e = exclusionSql(exc);
     return { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
   };
 
@@ -193,104 +208,63 @@ app.get("/api/audience/overview", (c) => {
       ...all.params,
     )[0];
 
-    const depth = q(
-      `select n as key, count(*) as count from (
-         select session, count(*) as n from view
-          where ts_ms >= ? and ts_ms <= ?${all.sql} group by 1
-       ) group by 1 order by 1`,
-      from,
-      to,
-      ...all.params,
+    const sessions = Number(totals.sessions) || 0;
+    // Depth is a stored session attribute, so a depth filter means the same
+    // thing everywhere. A bounce is a session with a depth of one.
+    const bounces = Number(
+      q(
+        `select count(distinct session) as n
+           from view where ts_ms >= ? and ts_ms <= ?${all.sql} and depth = 1`,
+        from,
+        to,
+        ...all.params,
+      )[0].n,
     );
 
-    const sessions = Number(totals.sessions) || 0;
-    const bounces = depth.find((r) => Number(r.key) === 1)?.count ?? 0;
-    const totalViews = depth.reduce((a, r) => a + Number(r.count) * Number(r.key), 0);
-
-    // `count` is the panel's own scope (its dimension's filter set aside) and
-    // drives the order; `matched` applies every filter, so it is the part of a
-    // row that the current selection covers.
+    // A panel shows the filtered data, not the global distribution. It applies
+    // every filter except its own dimension's inclusion, so a positive
+    // selection can still be widened from the list; exclusions always apply.
     const group = (expr: string, by: "views" | "sessions", dim: string, limit = 12) => {
       const agg = by === "sessions" ? "count(distinct session)" : "count(*)";
-      // Order ignores every inclusion, so the list never reorders when a value
-      // is selected; only exclusions shape it.
-      const base = {
-        sql: scopeSql + exclusionSql(exc).sql,
-        params: [...scopeParams, ...exclusionSql(exc).params],
-      };
-      const full = whereFor();
-
+      const i = inclusionSql(inc, dim, op);
+      const e = exclusionSql(exc);
       const rows = q(
         `select ${expr} as key, ${agg} as count
-           from view where ts_ms >= ? and ts_ms <= ?${base.sql}
-          group by 1 order by 2 desc limit ${limit}`,
+           from view where ts_ms >= ? and ts_ms <= ?${scopeSql}${i.sql}${e.sql}
+          group by 1 order by 2 desc, 1 limit ${limit}`,
         from,
         to,
-        ...base.params,
+        ...scopeParams,
+        ...i.params,
+        ...e.params,
       );
+      return rows.map((r) => ({ key: String(r.key), count: Number(r.count) })).sort(byCount);
+    };
 
-      const matched = q(
-        `select ${expr} as key, ${agg} as count
-           from view where ts_ms >= ? and ts_ms <= ?${full.sql}
-          group by 1`,
-        from,
-        to,
-        ...full.params,
-      );
-      const matches = new Map(matched.map((r) => [String(r.key), Number(r.count)]));
-
-      // One segment per selected value, whatever dimension it belongs to, so a
-      // row can show "firefox" and "linux" as separate shares. They are
-      // marginals under the exclusions: two selections may overlap.
-      // Segments are exclusive and ordered: each selected value counts only the
-      // sessions not already claimed by an earlier selection, so the segments
-      // never double-count and never add up past the bar.
-      const incDims = Object.keys(inc).sort();
-      const parts = new Map<string, { key: string; count: number }[]>();
-      const previous: { dim: string; value: string }[] = [];
-      for (const selDim of incDims) {
-        for (const value of inc[selDim]) {
-          const extra = previous.map((p) => ` and ${AUD_GROUPS[p.dim]} != ?`).join("");
-          const partRows = q(
-            `select ${expr} as key, ${agg} as count
-               from view where ts_ms >= ? and ts_ms <= ?${base.sql}${extra}
-                 and ${AUD_GROUPS[selDim]} = ?
-              group by 1`,
-            from,
-            to,
-            ...base.params,
-            ...previous.map((p) => p.value),
-            value,
-          );
-          for (const r of partRows) {
-            const key = String(r.key);
-            if (!parts.has(key)) parts.set(key, []);
-            parts.get(key)!.push({ key: value, count: Number(r.count) });
-          }
-          previous.push({ dim: selDim, value });
-        }
-      }
-
-      return rows
-        .map((r) => {
-          const key = String(r.key);
-          return {
-            key,
-            count: Number(r.count),
-            matched: matches.get(key) ?? 0,
-            ...(parts.has(key) ? { parts: parts.get(key) } : {}),
-          };
-        })
-        .sort(byCount);
+    const dimScope = (dim: string) => {
+      const i = inclusionSql(inc, dim, op);
+      const e = exclusionSql(exc);
+      return { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
     };
 
     const dimTotal = (dim: string, by: "views" | "sessions") => {
-      const i = inclusionSql({}, dim, op);
-      const e = exclusionSql(exc, dim);
-      const w = { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
+      const w = dimScope(dim);
       return Number(
         q(
           `select ${by === "sessions" ? "count(distinct session)" : "count(*)"} as n
+             from view where ts_ms >= ? and ts_ms <= ?${w.sql}`,
+          from,
+          to,
+          ...w.params,
+        )[0].n,
+      );
+    };
+
+    const dimSize = (dim: string) => {
+      const w = dimScope(dim);
+      return Number(
+        q(
+          `select count(distinct ${AUD_GROUPS[dim]}) as n
              from view where ts_ms >= ? and ts_ms <= ?${w.sql}`,
           from,
           to,
@@ -305,8 +279,20 @@ app.get("/api/audience/overview", (c) => {
       os: dimTotal("os", "sessions"),
       country: dimTotal("country", "sessions"),
       screen: dimTotal("screen", "sessions"),
+      depth: dimTotal("depth", "sessions"),
       referrer: dimTotal("referrer", "views"),
       path: dimTotal("path", "views"),
+    };
+
+    const panelSizes = {
+      device: dimSize("device"),
+      browser: dimSize("browser"),
+      os: dimSize("os"),
+      country: dimSize("country"),
+      screen: dimSize("screen"),
+      depth: dimSize("depth"),
+      referrer: dimSize("referrer"),
+      path: dimSize("path"),
     };
 
     const pathRows = group("path", "views", "path", 16);
@@ -334,18 +320,18 @@ app.get("/api/audience/overview", (c) => {
     return {
       from,
       to,
-      filters: key,
       interval: label,
       step,
       totals: {
         views: Number(totals.views),
         sessions,
         visits: Number(totals.visits),
-        bounces: Number(bounces),
-        pagesPerSession: sessions ? totalViews / sessions : 0,
+        bounces,
+        pagesPerSession: sessions ? Number(totals.views) / sessions : 0,
       },
       paths,
       panelTotals,
+      panelSizes,
       referrers: group(
         "coalesce(nullif(referrer_domain, ''), '(direct)')",
         "views",
@@ -358,7 +344,79 @@ app.get("/api/audience/overview", (c) => {
       country: group("coalesce(country, '??')", "sessions", "country"),
       screen: group("coalesce(screen, 'unknown')", "sessions", "screen"),
       language: group("coalesce(language, 'unknown')", "sessions", "language"),
-      depth,
+      depth: group(AUD_GROUPS.depth, "sessions", "depth"),
+    };
+  });
+
+  return c.json(body);
+});
+
+// One panel, every row. The overview stays compact; this is fetched only when
+// a card is expanded.
+app.get("/api/audience/panel", (c) => {
+  const { from, to, key, inc, exc, op, scopeSql, scopeParams } = audienceWindow(c);
+  const dim = c.req.query("dim") ?? "";
+  const panel = PANEL_DIMS[dim];
+  if (!panel) return c.json({ error: "unknown panel" }, 400);
+
+  const i = inclusionSql(inc, dim, op);
+  const e = exclusionSql(exc);
+  const where = scopeSql + i.sql + e.sql;
+  const params = [...scopeParams, ...i.params, ...e.params];
+  const agg = panel.by === "sessions" ? "count(distinct session)" : "count(*)";
+
+  const body = memo(`panel:${dim}:${key}:${from}:${to}`, () => {
+    const total = Number(
+      q(
+        `select ${agg} as n from view
+          where ts_ms >= ? and ts_ms <= ?${where}`,
+        from,
+        to,
+        ...params,
+      )[0].n,
+    );
+
+    const rows =
+      dim === "path"
+        ? q(
+            `with rows as (
+               select path as key, count(*) as count
+                 from view where ts_ms >= ? and ts_ms <= ?${where}
+                group by 1
+             )
+             select rows.key as key, rows.count as count,
+                    (select x.title from view x
+                      where x.path = rows.key and x.ts_ms >= ? and x.ts_ms <= ?
+                        and x.title is not null
+                      order by x.ts_ms desc limit 1) as title
+               from rows order by rows.count desc, rows.key`,
+            from,
+            to,
+            ...params,
+            from,
+            to,
+          )
+        : q(
+            `select ${AUD_GROUPS[dim]} as key, ${agg} as count
+               from view where ts_ms >= ? and ts_ms <= ?${where}
+              group by 1 order by 2 desc, 1`,
+            from,
+            to,
+            ...params,
+          );
+
+    return {
+      from,
+      to,
+      dim,
+      total,
+      rows: rows
+        .map((r) => ({
+          key: String(r.key),
+          count: Number(r.count),
+          ...(dim === "path" ? { title: r.title == null ? null : String(r.title) } : {}),
+        }))
+        .sort(byCount),
     };
   });
 
@@ -402,24 +460,25 @@ app.get("/api/audience/series", (c) => {
       // Every category gets its own line. Nothing is folded into an "other"
       // bucket and nothing is dropped, however long the tail is.
       const ranked = [...totals.entries()].sort(
-        (a, b) => Number(isUnknown(a[0])) - Number(isUnknown(b[0])) || b[1] - a[1],
+        (a, b) =>
+          Number(isUnknown(a[0])) - Number(isUnknown(b[0])) ||
+          b[1] - a[1] ||
+          (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
       );
       const series = ranked.map(([name]) => {
         const values = x.map((t) => byKey.get(name)?.get(t) ?? 0);
         return { name, total: values.reduce((a, b) => a + b, 0), values };
       });
 
-      // Counts for the legend, ignoring the exclusion of this dimension itself
-      // and honouring every other one, so an excluded chip can still show what
-      // it would contribute and be re-enabled.
-      // The chip list for this dimension ignores its own include/exclude, so an
-      // active selection can still be widened or removed.
+      // The chip list ignores this dimension's own filter: positive selections
+      // stay visible so they can be widened, and colour ranks stay stable. The
+      // client hides values that this dimension excludes.
       const self = inclusionSql(inc, group, op);
       const selfEx = exclusionSql(exc, group);
       const all = q(
         `select ${AUD_GROUPS[group]} as key, count(*) as count
            from view where ts_ms >= ? and ts_ms <= ?${scopeSql}${self.sql}${selfEx.sql}
-          group by 1 order by 2 desc`,
+          group by 1 order by 2 desc, 1`,
         from,
         to,
         ...scopeParams,

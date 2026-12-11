@@ -36,17 +36,29 @@ it.
   to reset.
 - The query line states exactly what is on screen, e.g.
   `pageviews · service: unrom · by country · 28 Oct → 07 Dec · 1d buckets`.
-- Clicking a category chip **excludes that value from the whole query** —
-  KPIs, panels, and every other dimension — and keeps it excluded when you
-  switch tabs, until you click it again. In the ungrouped view the chips are
-  measures, not filters, and are not clickable.
+- Clicking a category chip **selects that value for the whole query** — KPIs,
+  panels, and every other dimension — and keeps the selection when you switch
+  tabs, until you click it again. Each selected dimension shows `=` or `≠` in
+  the filter row; `≠` excludes its values instead. Excluded dimensions always
+  subtract, while positive dimensions combine with the `and` / `or` control.
+  Excluded values disappear from the chart, legend and panels; the filter row
+  keeps them visible and reversible. A panel shows the filtered data; the panel
+  of the filtered dimension keeps all its values so the selection can be
+  widened. In the ungrouped view the chips are measures, not filters, and are
+  not clickable.
 - KPIs: pageviews, sessions, visits, pages per session, bounce.
-- Panels: device, browser, OS, country, referrer, session depth, and pages with
-  their titles.
+- Panels: device, browser, OS, country, referrer, session depth (pageviews per
+  session), and pages with their titles.
+- Panels show their top values; **show all** expands a panel into a scrollable
+  list of every value. Pages also has a path/title filter.
+- Session depth is counted once per session over the snapshot, so it stays
+  stable when other filters change and can itself be filtered like any other
+  dimension.
 - Browser, OS and country values are labelled by meaning: `crios` reads as
-  Chrome (iOS), `ios` as Safari (iOS), `ios-webview` as in-app browser,
-  `mac os` as macOS, `chrome os` as ChromeOS, and country codes as names
-  (`CN` as China). The raw token stays the filter key.
+  Chrome (iOS), `ios` as Safari (iOS), `ios-webview` as iOS WebView,
+  `chromium-webview` as Android WebView, `mac os` as macOS, `chrome os` as
+  ChromeOS, and country codes as names (`CN` as China). The raw token stays the
+  filter key; labels describe the stored signature, not the product behind it.
 
 ## Third-party marks
 
@@ -61,7 +73,10 @@ face (`web/src/assets/os/macos.SOURCE.md`), both public domain and both
 trademarks of their owners. Referrer marks come from
 [theSVG](https://github.com/glincker/thesvg) (MIT; see
 `web/src/assets/referrer/LICENSE`), except the AyuGram and exteraGram app icons
-from their official repositories (see `web/src/assets/referrer/SOURCE.md`).
+from their official repositories, the F-Droid logo and OceanHero mark cropped
+from their official sites, the Doubao avatar from its official site, the Yahoo
+tile (Simple Icons, CC0), and the Scribli, Murena Find and Startpage favicons
+(see `web/src/assets/referrer/SOURCE.md`).
 The marks themselves are trademarks of their respective owners and are used
 only for identification, with no endorsement implied.
 
@@ -112,6 +127,6 @@ from the edge host on a timer; see `edge/stacks/analytics`. The collector's
 
 ## Status
 
-Prototype view, running locally on real data (5,069 pageviews, 1,795 sessions,
-2,189 visits). Next candidates: journeys (ordered paths per `visit_id`), entry
+Prototype view, running locally on real data (5,725 pageviews, 1,938 sessions,
+2,602 visits). Next candidates: journeys (ordered paths per `visit_id`), entry
 and exit pages, dwell time.

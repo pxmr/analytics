@@ -1,8 +1,6 @@
 export type CountRow = {
   key: string;
   count: number;
-  matched?: number;
-  parts?: { key: string; count: number }[];
 };
 
 export type Meta = {
@@ -18,12 +16,12 @@ export type SeriesData = {
 export type AudienceOverview = {
   from: number;
   to: number;
-  filters: string;
   interval: string;
   step: number;
   totals: { views: number; sessions: number; visits: number; bounces: number; pagesPerSession: number };
   paths: (CountRow & { title: string | null })[];
   panelTotals: Record<string, number>;
+  panelSizes: Record<string, number>;
   referrers: CountRow[];
   device: CountRow[];
   browser: CountRow[];
@@ -32,6 +30,14 @@ export type AudienceOverview = {
   screen: CountRow[];
   language: CountRow[];
   depth: CountRow[];
+};
+
+export type AudiencePanel = {
+  from: number;
+  to: number;
+  dim: string;
+  total: number;
+  rows: (CountRow & { title?: string | null })[];
 };
 
 export type AudienceSeries = SeriesData & {
@@ -43,8 +49,8 @@ export type AudienceSeries = SeriesData & {
   step: number;
 };
 
-export type Exclusions = Record<string, string[]>;
-export type Inclusions = Record<string, string[]>;
+export type Filter = { values: string[]; not: boolean };
+export type Filters = Record<string, Filter>;
 export type IncludeOp = "and" | "or";
 
 export type AudienceGroup =
@@ -72,9 +78,13 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 const qs = (from: number, to: number) =>
   `from=${Math.round(from)}&to=${Math.round(to)}`;
 
-const fqs2 = (param: "include" | "exclude", map: Record<string, string[]>) =>
-  Object.entries(map)
-    .flatMap(([dim, values]) => values.map((v) => `&${param}=${dim}:${encodeURIComponent(v)}`))
+const fqs2 = (filters: Filters) =>
+  Object.entries(filters)
+    .flatMap(([dim, f]) =>
+      f.values.map(
+        (v) => `&${f.not ? "exclude" : "include"}=${dim}:${encodeURIComponent(v)}`,
+      ),
+    )
     .join("");
 
 export const api = {
@@ -82,26 +92,36 @@ export const api = {
   audienceOverview: (
     from: number,
     to: number,
-    included: Inclusions,
-    excluded: Exclusions,
+    filters: Filters,
     op: IncludeOp,
     signal?: AbortSignal,
   ) =>
     get<AudienceOverview>(
-      `/api/audience/overview?${qs(from, to)}${fqs2("include", included)}${fqs2("exclude", excluded)}&op=${op}`,
+      `/api/audience/overview?${qs(from, to)}${fqs2(filters)}&op=${op}`,
+      signal,
+    ),
+  audiencePanel: (
+    from: number,
+    to: number,
+    dim: string,
+    filters: Filters,
+    op: IncludeOp,
+    signal?: AbortSignal,
+  ) =>
+    get<AudiencePanel>(
+      `/api/audience/panel?${qs(from, to)}&dim=${dim}${fqs2(filters)}&op=${op}`,
       signal,
     ),
   audienceSeries: (
     from: number,
     to: number,
     group: AudienceGroup,
-    included: Inclusions,
-    excluded: Exclusions,
+    filters: Filters,
     op: IncludeOp,
     signal?: AbortSignal,
   ) =>
     get<AudienceSeries>(
-      `/api/audience/series?${qs(from, to)}&group=${group}${fqs2("include", included)}${fqs2("exclude", excluded)}&op=${op}`,
+      `/api/audience/series?${qs(from, to)}&group=${group}${fqs2(filters)}&op=${op}`,
       signal,
     ),
 };

@@ -56,8 +56,9 @@ Ordered by what unblocks the most. Nothing here is a bug; the app works.
 
 ## Known and accepted
 
-- Country, screen and language splits are long-tail (57 / 377 / 90 values), so
-  "top 16" panels and uncapped charts are deliberately different views.
+- Country, screen and language splits are long-tail (94 / 398 / 95 values).
+  Panels show the top values by default and expand to a scrollable full list;
+  the chart remains uncapped.
 - Buckets are UTC-aligned; a "day" runs 00:00–24:00 UTC, which shows as 01:00
   in Europe/Paris. Aligning to local time means handling DST.
 - The repository is private for now; the collector image and its GHCR package

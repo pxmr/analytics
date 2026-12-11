@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   api,
   colorOf,
@@ -6,11 +6,12 @@ import {
   pct,
   type AudienceGroup,
   type AudienceOverview,
+  type AudiencePanel,
   type AudienceSeries,
   type CountRow,
-  type Exclusions,
+  type Filter,
+  type Filters,
   type IncludeOp,
-  type Inclusions,
 } from "./api";
 import {
   CountryIcon,
@@ -24,6 +25,7 @@ import { osLabel } from "./os-data";
 import { countryLabel } from "./countries";
 import { ReferrerIcon } from "./referrers";
 import { Chart } from "./Chart";
+import { PRESETS, type PresetId } from "./time";
 
 const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "none", label: "views / sessions" },
@@ -42,23 +44,21 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "title", label: "page title" },
 ];
 
-const filterSignature = (inc: Inclusions, exc: Exclusions, op: IncludeOp) => {
-  const part = (map: Record<string, string[]>, join: string) =>
-    Object.keys(map)
-      .sort()
-      .map((d) => `${d}${join}${[...map[d]].sort().join(",")}`)
-      .join("|") || "-";
-  return `i:${part(inc, "=")};op:${op};e:${part(exc, "!=")}`;
-};
-
-type Preset = "24h" | "7d" | "30d" | "all";
+const byDepth = (rows: CountRow[]) =>
+  [...rows].sort((a, b) => {
+    const na = Number(a.key);
+    const nb = Number(b.key);
+    if (Number.isNaN(na)) return 1;
+    if (Number.isNaN(nb)) return -1;
+    return na - nb;
+  });
 
 type Props = {
   from: number;
   to: number;
   preset: string;
   hasAll: boolean;
-  onPreset: (id: Preset) => void;
+  onPreset: (id: PresetId | "all") => void;
   onZoom: (from: number, to: number) => void;
   onReset: () => void;
 };
@@ -66,24 +66,26 @@ type Props = {
 export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }: Props) {
   const [overview, setOverview] = useState<AudienceOverview | null>(null);
   const [series, setSeries] = useState<AudienceSeries | null>(null);
-  const [excluded, setExcluded] = useState<Exclusions>({});
-  const [included, setIncluded] = useState<Inclusions>({});
+  const [filters, setFilters] = useState<Filters>({});
   const [op, setOp] = useState<IncludeOp>("and");
-  const [sort, setSort] = useState<"global" | "filtered">("global");
   const [group, setGroup] = useState<AudienceGroup>("none");
   const [stacked, setStacked] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const legendRef = useRef<HTMLDivElement>(null);
 
-  const excludedKey = JSON.stringify(excluded);
-  const includedKey = JSON.stringify(included);
+  const filtersKey = JSON.stringify(filters);
+  const loadPanel = useCallback(
+    (dim: string, signal?: AbortSignal) =>
+      api.audiencePanel(from, to, dim, filters, op, signal),
+    [from, to, filters, op],
+  );
 
   useEffect(() => {
     const ac = new AbortController();
     Promise.all([
-      api.audienceOverview(from, to, included, excluded, op, ac.signal),
-      api.audienceSeries(from, to, group, included, excluded, op, ac.signal),
+      api.audienceOverview(from, to, filters, op, ac.signal),
+      api.audienceSeries(from, to, group, filters, op, ac.signal),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -91,36 +93,32 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
       })
       .catch(() => {});
     return () => ac.abort();
-    // excluded is serialised: its identity changes on every toggle.
+    // filters is serialised: its identity changes on every toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, group, excludedKey, includedKey, op]);
+  }, [from, to, group, filtersKey, op]);
 
-  /** Every clickable chip is an exclusion applied to the whole query. In the
-   *  ungrouped view the chips are metrics, not values, so they do not toggle. */
-  const toggle = (name: string) => {
-    if (group === "none") return;
-    setExcluded((prev) => {
-      const next: Exclusions = { ...prev };
-      const values = new Set(next[group] ?? []);
-      values.has(name) ? values.delete(name) : values.add(name);
-      if (values.size === 0) delete next[group];
-      else next[group] = [...values];
-      return next;
-    });
-  };
-
-  const toggleInclude = (dim: string, value: string) =>
-    setIncluded((prev) => {
-      const next: Inclusions = { ...prev };
-      const values = new Set(next[dim] ?? []);
+  /** A panel or legend click selects a value. The dimension's polarity decides
+   *  whether that selection includes or excludes it. */
+  const toggleValue = (dim: string, value: string) =>
+    setFilters((prev) => {
+      const next = { ...prev };
+      const current = next[dim] ?? { values: [], not: false };
+      const values = new Set(current.values);
       values.has(value) ? values.delete(value) : values.add(value);
       if (values.size === 0) delete next[dim];
-      else next[dim] = [...values];
+      else next[dim] = { ...current, values: [...values] };
       return next;
     });
 
-  const clearIncludes = () => setIncluded({});
-  const hasIncludes = Object.keys(included).length > 0;
+  const togglePolarity = (dim: string) =>
+    setFilters((prev) => {
+      const current = prev[dim];
+      if (!current) return prev;
+      return { ...prev, [dim]: { ...current, not: !current.not } };
+    });
+
+  const clearFilters = () => setFilters({});
+  const hasFilters = Object.keys(filters).length > 0;
 
   /** Raw tokens stay the filter keys; the screen shows what they mean. */
   const displayValue = (dim: string, value: string) =>
@@ -130,22 +128,34 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         ? osLabel(value)
         : dim === "country"
           ? countryLabel(value)
-          : value;
+          : dim === "depth"
+            ? value === "unknown"
+              ? "unknown"
+              : Number(value) === 1
+                ? "1 page"
+                : `${value} pages`
+            : value;
 
-  const legend: { name: string; count: number; off: boolean }[] = (() => {
+  const legend: { name: string; count: number; selected: boolean }[] = (() => {
     if (!series) return [];
     if (group === "none") {
-      return series.series.map((s) => ({ name: s.name, count: s.total, off: false }));
+      return series.series.map((s) => ({ name: s.name, count: s.total, selected: false }));
     }
-    const cats = series.categories ?? series.series.map((s) => ({ key: s.name, count: s.total }));
+    const all = series.categories ?? series.series.map((s) => ({ key: s.name, count: s.total }));
+    const current = filters[group];
+    // An excluded value is already gone from the data and the chart; hide it
+    // from the legend too. Positive selections stay so they can be widened.
+    const cats = current?.not ? all.filter((c) => !current.values.includes(c.key)) : all;
     const listed = new Set(cats.map((c) => c.key));
-    for (const name of excluded[group] ?? []) {
-      if (!listed.has(name)) cats.push({ key: name, count: 0 });
+    if (current && !current.not) {
+      for (const name of current.values) {
+        if (!listed.has(name)) cats.push({ key: name, count: 0 });
+      }
     }
     return cats.map((c) => ({
       name: c.key,
       count: c.count,
-      off: (excluded[group] ?? []).includes(c.key),
+      selected: !current?.not && (current?.values.includes(c.key) ?? false),
     }));
   })();
 
@@ -158,19 +168,26 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     });
   }
 
-  const enableAll = () =>
-    setExcluded((prev) => {
+  const includeAll = () => {
+    if (group === "none") return;
+    setFilters((prev) => {
       const next = { ...prev };
       delete next[group];
       return next;
     });
+  };
 
-  const disableAll = () => {
+  const excludeAll = () => {
     if (!series || group === "none") return;
-    const names = (series.categories ?? series.series.map((s) => ({ key: s.name }))).map(
-      (c) => c.key,
-    );
-    setExcluded((prev) => ({ ...prev, [group]: names }));
+    // categories honours this dimension's own exclusion, so re-add the values
+    // already excluded to keep "exclude all" exhaustive.
+    const names = [
+      ...new Set([
+        ...(filters[group]?.values ?? []),
+        ...(series.categories ?? series.series.map((s) => ({ key: s.name }))).map((c) => c.key),
+      ]),
+    ];
+    setFilters((prev) => ({ ...prev, [group]: { values: names, not: true } }));
   };
 
   // One row by default; offer the rest only when the row actually overflows.
@@ -184,37 +201,29 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
     return () => ro.disconnect();
   }, [expanded, legend.length]);
 
-  // One colour per selected value, by its position in the selection, so two
-  // values from the same dimension render as two distinct segments.
-  const picks = Object.entries(included).flatMap(([, values]) => values);
-  const matchColours: Record<string, string> = {};
-  picks.forEach((value, i) => {
-    matchColours[value] = colorOf(value, i);
-  });
-  // One pick keeps its own colour; several picks across dimensions form a
-  // single intersection, drawn in accent (same-dimension picks use `parts`).
-  const matchColour =
-    picks.length === 1 ? matchColours[picks[0]] : picks.length > 1 ? "#7dd3fc" : undefined;
-  // Never draw a segment against a response from an older filter state: the
-  // unfiltered rows have matched === count, which would paint every bar.
-  const fresh = overview?.filters === filterSignature(included, excluded, op);
-
   const t = overview?.totals;
+
+  // Positive dimensions follow the AND/OR control; negative dimensions always
+  // subtract. Order them that way so the row reads like the SQL.
+  const filterEntries = Object.entries(filters);
+  const positive = filterEntries.filter(([, f]) => !f.not);
+  const negative = filterEntries.filter(([, f]) => f.not);
+  const parens = negative.length > 0 && positive.length > 1 && op === "or";
 
   return (
     <main className="mx-auto max-w-[1440px] px-5 pb-16">
       <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
         <div className="flex items-center gap-0.5">
           {/* time presets */}
-          {(["24h", "7d", "30d"] as const).map((id) => (
+          {PRESETS.map((p) => (
             <button
-              key={id}
-              onClick={() => onPreset(id)}
+              key={p.id}
+              onClick={() => onPreset(p.id)}
               className={`rounded px-1.5 py-0.5 transition-colors ${
-                preset === id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+                preset === p.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
               }`}
             >
-              {id}
+              {p.label}
             </button>
           ))}
           {hasAll && (
@@ -255,7 +264,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         <Kpi
           label="bounce"
           value={pct(t?.bounces ?? 0, t?.sessions ?? 0)}
-          hint={fmt(t?.bounces ?? 0) + " single-page visits"}
+          hint={fmt(t?.bounces ?? 0) + " single-page sessions"}
         />
       </div>
 
@@ -273,10 +282,10 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         ))}
         {group !== "none" && series && (
           <div className="ml-auto flex items-center gap-0.5 pl-2">
-            <button onClick={enableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
+            <button onClick={includeAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
               include all
             </button>
-            <button onClick={disableAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
+            <button onClick={excludeAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
               exclude all
             </button>
           </div>
@@ -312,7 +321,7 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             expanded ? "max-h-[104px] flex-wrap overflow-y-auto" : "flex-nowrap overflow-hidden"
           }`}
         >
-        {legend.map(({ name, count, off }, i) =>
+        {legend.map(({ name, count, selected }, i) =>
           group === "none" ? (
             <div
               key={name}
@@ -328,14 +337,16 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           ) : (
           <button
             key={name}
-            onClick={() => toggle(name)}
+            onClick={() => toggleValue(group, name)}
             className={`flex shrink-0 items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
-              off ? "border-line text-faint" : "border-line-2 bg-panel-2 text-fg"
+              selected
+                ? "border-accent/50 bg-accent/10 text-fg"
+                : "border-line-2 bg-panel-2 text-fg"
             }`}
           >
             <span
               className="h-1.5 w-1.5 rounded-full"
-              style={{ background: off ? "#3a3a42" : colorOf(name, i) }}
+              style={{ background: colorOf(name, i) }}
             />
             {displayValue(group, name)}
             <span className="text-faint">{fmt(count)}</span>
@@ -355,56 +366,59 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         )}
       </div>
 
-      {/* Always rendered: reserving the row means a selection never shifts the
-          cards below it. */}
-      <div className="mt-4 flex min-h-[26px] flex-wrap items-center gap-1 font-mono text-[12px]">
-          {Object.entries(included).map(([dim, values], gi) => (
-            <span key={dim} className="ml-1 flex items-center gap-1">
-              {gi > 0 && (
-                <button
-                  onClick={() => setOp(op === "and" ? "or" : "and")}
-                  title="switch AND / OR"
-                  className="rounded px-1 py-0.5 text-accent/70 uppercase hover:text-accent"
-                >
-                  {op}
-                </button>
-              )}
-              {values.map((v, vi) => (
-                <span key={v} className="flex items-center gap-1">
-                  {vi > 0 && <span className="text-faint">or</span>}
-                  <button
-                    onClick={() => toggleInclude(dim, v)}
-                    title={`remove filter: ${dim}=${v}`}
-                    className="flex items-center gap-1 rounded bg-accent/15 px-1.5 py-0.5 text-accent hover:bg-accent/25"
-                  >
-                    {dim}={displayValue(dim, v)}
-                    <span className="text-accent/70">×</span>
-                  </button>
+      {/* The filter area holds only the query. Actions sit outside it so the
+          expression never reads as one of its own controls. */}
+      <div className="mt-4 flex min-h-[26px] items-center gap-2 font-mono text-[12px]">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 rounded border border-line bg-panel px-2 py-1">
+          {hasFilters ? (
+            <>
+              {parens && <span className="text-faint">(</span>}
+              {positive.map(([dim, f], gi) => (
+                <span key={dim} className="flex items-center gap-1">
+                  {gi > 0 && (
+                    <button
+                      onClick={() => setOp(op === "and" ? "or" : "and")}
+                      title="switch AND / OR"
+                      className="rounded px-1 py-0.5 text-accent/70 uppercase hover:text-accent"
+                    >
+                      {op}
+                    </button>
+                  )}
+                  <FilterChip
+                    dim={dim}
+                    filter={f}
+                    onToggleValue={toggleValue}
+                    onTogglePolarity={togglePolarity}
+                    displayValue={displayValue}
+                  />
                 </span>
               ))}
-            </span>
-          ))}
-        {hasIncludes ? (
-          <button onClick={clearIncludes} className="ml-1 text-faint hover:text-fg">
+              {parens && <span className="text-faint">)</span>}
+              {negative.map(([dim, f], gi) => (
+                <span key={dim} className="flex items-center gap-1">
+                  {(positive.length > 0 || gi > 0) && <span className="text-faint">and</span>}
+                  <FilterChip
+                    dim={dim}
+                    filter={f}
+                    onToggleValue={toggleValue}
+                    onTogglePolarity={togglePolarity}
+                    displayValue={displayValue}
+                  />
+                </span>
+              ))}
+            </>
+          ) : (
+            <span className="text-faint">no filters</span>
+          )}
+        </div>
+        {hasFilters && (
+          <button
+            onClick={clearFilters}
+            className="shrink-0 px-1 py-1 text-faint transition-colors hover:text-fg"
+          >
             clear filters
           </button>
-        ) : (
-          <span className="text-faint">no filters</span>
         )}
-        <span className="ml-auto flex items-center gap-0.5">
-          <span className="text-faint">sort</span>
-          {(["global", "filtered"] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => setSort(m)}
-              className={`rounded px-1 py-0.5 ${
-                sort === m ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
-              }`}
-            >
-              {m}
-            </button>
-          ))}
-        </span>
       </div>
 
       <div className="mt-6">
@@ -416,24 +430,24 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             title="device"
             rows={overview?.device ?? []}
             total={overview?.panelTotals?.device ?? 0}
+            size={overview?.panelSizes?.device}
+            loadAll={loadPanel}
             dim="device"
-            matchColour={fresh ? matchColour : undefined}
-            matchColours={fresh ? matchColours : undefined}
-            selected={included.device ?? []}
-            onSelect={toggleInclude}
-            sort={sort}
+            selected={filters.device?.values ?? []}
+            not={filters.device?.not ?? false}
+            onSelect={toggleValue}
             icon={(k) => <DeviceIcon device={k} />}
           />
           <Panel
             title="browser"
             rows={overview?.browser ?? []}
             total={overview?.panelTotals?.browser ?? 0}
+            size={overview?.panelSizes?.browser}
+            loadAll={loadPanel}
             dim="browser"
-            matchColour={fresh ? matchColour : undefined}
-            matchColours={fresh ? matchColours : undefined}
-            selected={included.browser ?? []}
-            onSelect={toggleInclude}
-            sort={sort}
+            selected={filters.browser?.values ?? []}
+            not={filters.browser?.not ?? false}
+            onSelect={toggleValue}
             label={browserLabel}
             icon={(k) => <BrowserIcon value={k} />}
           />
@@ -441,12 +455,12 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             title="os"
             rows={overview?.os ?? []}
             total={overview?.panelTotals?.os ?? 0}
+            size={overview?.panelSizes?.os}
+            loadAll={loadPanel}
             dim="os"
-            matchColour={fresh ? matchColour : undefined}
-            matchColours={fresh ? matchColours : undefined}
-            selected={included.os ?? []}
-            onSelect={toggleInclude}
-            sort={sort}
+            selected={filters.os?.values ?? []}
+            not={filters.os?.not ?? false}
+            onSelect={toggleValue}
             label={osLabel}
             icon={(k) => <OsIcon value={k} />}
           />
@@ -454,12 +468,12 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             title="country"
             rows={overview?.country ?? []}
             total={overview?.panelTotals?.country ?? 0}
+            size={overview?.panelSizes?.country}
+            loadAll={loadPanel}
             dim="country"
-            matchColour={fresh ? matchColour : undefined}
-            matchColours={fresh ? matchColours : undefined}
-            selected={included.country ?? []}
-            onSelect={toggleInclude}
-            sort={sort}
+            selected={filters.country?.values ?? []}
+            not={filters.country?.not ?? false}
+            onSelect={toggleValue}
             label={countryLabel}
             icon={(k) => <CountryIcon code={k} />}
           />
@@ -467,22 +481,29 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             title="screen"
             rows={overview?.screen ?? []}
             total={overview?.panelTotals?.screen ?? 0}
+            size={overview?.panelSizes?.screen}
+            loadAll={loadPanel}
             dim="screen"
-            matchColour={fresh ? matchColour : undefined}
-            matchColours={fresh ? matchColours : undefined}
-            selected={included.screen ?? []}
-            onSelect={toggleInclude}
-            sort={sort}
+            selected={filters.screen?.values ?? []}
+            not={filters.screen?.not ?? false}
+            onSelect={toggleValue}
             icon={(k) => <ScreenIcon value={k} />}
           />
           <Panel
             title="session depth"
-            rows={(overview?.depth ?? []).map((r) => ({
-              key: Number(r.key) === 1 ? "1 page" : `${r.key} pages`,
-              count: r.count,
-            }))}
-            total={t?.sessions ?? 0}
-            limit={8}
+            rows={overview?.depth ?? []}
+            total={overview?.panelTotals?.depth ?? 0}
+            size={overview?.panelSizes?.depth}
+            loadAll={loadPanel}
+            sortRows={byDepth}
+            limit={12}
+            dim="depth"
+            selected={filters.depth?.values ?? []}
+            not={filters.depth?.not ?? false}
+            onSelect={toggleValue}
+            label={(k) =>
+              k === "unknown" ? "unknown" : Number(k) === 1 ? "1 page" : `${k} pages`
+            }
           />
         </div>
       </div>
@@ -494,31 +515,80 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
             title="referrer"
             rows={overview?.referrers ?? []}
             total={overview?.panelTotals?.referrer ?? 0}
+            size={overview?.panelSizes?.referrer}
+            loadAll={loadPanel}
             limit={16}
             dim="referrer"
-            matchColour={fresh ? matchColour : undefined}
-            matchColours={fresh ? matchColours : undefined}
-            selected={included.referrer ?? []}
-            onSelect={toggleInclude}
-            sort={sort}
+            selected={filters.referrer?.values ?? []}
+            not={filters.referrer?.not ?? false}
+            onSelect={toggleValue}
             icon={(k) => <ReferrerIcon domain={k} />}
           />
           <div className="xl:col-span-2">
             <Pages
               rows={overview?.paths ?? []}
               total={overview?.panelTotals?.path ?? 0}
+              size={overview?.panelSizes?.path}
+              loadAll={loadPanel}
               dim="path"
-              selected={included.path ?? []}
-              onSelect={toggleInclude}
-              sort={sort}
-              matchColour={fresh ? matchColour : undefined}
-              matchColours={fresh ? matchColours : undefined}
+              selected={filters.path?.values ?? []}
+              not={filters.path?.not ?? false}
+              onSelect={toggleValue}
             />
           </div>
         </div>
       </div>
 
     </main>
+  );
+}
+
+function FilterChip({
+  dim,
+  filter,
+  onToggleValue,
+  onTogglePolarity,
+  displayValue,
+}: {
+  dim: string;
+  filter: Filter;
+  onToggleValue: (dim: string, value: string) => void;
+  onTogglePolarity: (dim: string) => void;
+  displayValue: (dim: string, value: string) => string;
+}) {
+  return (
+    <span className="flex items-center gap-1">
+      <span className="text-faint">{dim}</span>
+      <button
+        onClick={() => onTogglePolarity(dim)}
+        title={filter.not ? "switch to include" : "switch to exclude"}
+        aria-label={filter.not ? `include ${dim}` : `exclude ${dim}`}
+        className={`rounded px-1 py-0.5 transition-colors ${
+          filter.not
+            ? "text-fg hover:bg-panel-2"
+            : "text-accent/70 hover:bg-panel-2 hover:text-accent"
+        }`}
+      >
+        {filter.not ? "≠" : "="}
+      </button>
+      {filter.values.map((value, i) => (
+        <span key={value} className="flex items-center gap-1">
+          {i > 0 && <span className="text-faint">{filter.not ? "nor" : "or"}</span>}
+          <button
+            onClick={() => onToggleValue(dim, value)}
+            title={`remove filter: ${dim} ${filter.not ? "≠" : "="} ${value}`}
+            className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
+              filter.not
+                ? "border border-line bg-panel-2 text-fg/80 hover:bg-line"
+                : "bg-accent/15 text-accent hover:bg-accent/25"
+            }`}
+          >
+            {displayValue(dim, value)}
+            <span className={filter.not ? "text-faint" : "text-accent/70"}>×</span>
+          </button>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -532,59 +602,113 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   );
 }
 
+function useFullPanel(
+  dim: string | undefined,
+  loadAll: ((dim: string, signal?: AbortSignal) => Promise<AudiencePanel>) | undefined,
+  enabled: boolean,
+) {
+  const [data, setData] = useState<AudiencePanel | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!enabled || !dim || !loadAll) return;
+    const ac = new AbortController();
+    setLoading(true);
+    loadAll(dim, ac.signal)
+      .then((panel) => {
+        if (!ac.signal.aborted) setData(panel);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
+    return () => ac.abort();
+  }, [enabled, dim, loadAll]);
+
+  return { data, loading };
+}
+
 function Panel({
   title,
   rows,
   total,
+  size,
+  loadAll,
+  sortRows,
   limit = 10,
   icon,
   label,
   dim,
   selected,
+  not = false,
   onSelect,
-  matchColour,
-  matchColours,
-  sort = "global",
 }: {
   title: string;
   rows: CountRow[];
   total: number;
+  size?: number;
+  loadAll?: (dim: string, signal?: AbortSignal) => Promise<AudiencePanel>;
+  sortRows?: (rows: CountRow[]) => CountRow[];
   limit?: number;
   icon?: (key: string) => ReactNode;
   label?: (key: string) => string;
   dim?: string;
   selected?: string[];
+  not?: boolean;
   onSelect?: (dim: string, value: string) => void;
-  matchColour?: string;
-  matchColours?: Record<string, string>;
-  sort?: "global" | "filtered";
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const { data } = useFullPanel(dim, loadAll, expanded);
+  const order = (rs: CountRow[]) => (sortRows ? sortRows(rs) : rs);
+
   // A missing value is pinned last, so reserve the final row for it rather
   // than letting the limit cut it away.
-  const unknown = rows.find((r) => r.key === "unknown" || r.key === "??");
-  const known = unknown ? rows.filter((r) => r !== unknown) : rows;
-  const ordered =
-    sort === "filtered"
-      ? [...known].sort((a, b) => (b.matched ?? 0) - (a.matched ?? 0) || b.count - a.count)
-      : known;
-  const shown = [...ordered.slice(0, unknown ? limit - 1 : limit), ...(unknown ? [unknown] : [])];
-  const max = shown[0]?.count ?? 1;
+  const compact = (() => {
+    const ordered = order(rows);
+    const unknown = ordered.find((r) => r.key === "unknown" || r.key === "??");
+    const known = unknown ? ordered.filter((r) => r !== unknown) : ordered;
+    return [...known.slice(0, unknown ? limit - 1 : limit), ...(unknown ? [unknown] : [])];
+  })();
+  const shown = expanded && data ? order(data.rows) : compact;
+  const displayTotal = expanded && data ? data.total : total;
+  const sizeCount = size ?? rows.length;
+  const canExpand = !!dim && !!loadAll && sizeCount > compact.length;
+  const max = Math.max(1, ...shown.map((r) => r.count));
+
+  useEffect(() => {
+    if (!canExpand) setExpanded(false);
+  }, [canExpand]);
   return (
     <section className="rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
-        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">{title}</h2>
-
+        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
+          {title}
+          {size != null && (
+            <span className="text-faint" title={`${size} values`}>
+              {" "}
+              · {size}
+            </span>
+          )}
+        </h2>
+        {canExpand && (
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+          >
+            {expanded ? "collapse" : "show all"}
+          </button>
+        )}
       </div>
-      <div className="px-3 py-2">
+      <div className={`px-3 py-2 ${expanded ? "max-h-[420px] overflow-y-auto" : ""}`}>
         {shown.length === 0 && (
           <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
         )}
         {shown.map((r) => {
           const active = dim ? (selected ?? []).includes(r.key) : false;
-          // In the panel whose dimension is filtered, only the selected values
-          // stay active; the rest read as disabled.
+          // A positive filter dims the values it leaves out. A negative filter
+          // removes its values from the data, so the remaining rows are normal.
           const filtering = (selected ?? []).length > 0;
-          const dimmed = filtering && !active;
+          const dimmed = filtering && !active && !not;
           const Row = onSelect ? "button" : "div";
           return (
           <Row
@@ -601,38 +725,9 @@ function Panel({
                 className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
                 style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
               />
-              {r.parts && r.parts.length > 0
-                ? (() => {
-                    let left = 0;
-                    return r.parts!.map((p) => {
-                      const width = Math.min(100 - left, (p.count / max) * 100);
-                      const segment = (
-                        <div
-                          key={p.key}
-                          className="absolute inset-y-0 rounded-sm opacity-30"
-                          style={{
-                            left: `${left}%`,
-                            width: `${width}%`,
-                            background: matchColours?.[p.key] ?? "#7dd3fc",
-                          }}
-                        />
-                      );
-                      left += width;
-                      return segment;
-                    });
-                  })()
-                : matchColour && (r.matched ?? 0) > 0 && (
-                    <div
-                      className="absolute inset-y-0 left-0 rounded-sm opacity-30"
-                      style={{
-                        width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
-                        background: matchColour,
-                      }}
-                    />
-                  )}
             </div>
             {icon && (
-              <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center text-fg/55 select-none">
+              <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center text-fg select-none">
                 {icon(r.key)}
               </span>
             )}
@@ -643,7 +738,7 @@ function Panel({
               {fmt(r.count)}
             </span>
             <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
-              {pct(r.count, total)}
+              {pct(r.count, displayTotal)}
             </span>
           </Row>
           );
@@ -656,93 +751,119 @@ function Panel({
 function Pages({
   rows,
   total,
+  size,
+  loadAll,
   dim,
   selected,
+  not = false,
   onSelect,
-  matchColour,
-  matchColours,
-  sort = "global",
 }: {
   rows: (CountRow & { title: string | null })[];
   total: number;
+  size?: number;
+  loadAll?: (dim: string, signal?: AbortSignal) => Promise<AudiencePanel>;
   dim?: string;
   selected?: string[];
+  not?: boolean;
   onSelect?: (dim: string, value: string) => void;
-  matchColour?: string;
-  matchColours?: Record<string, string>;
-  sort?: "global" | "filtered";
 }) {
-  const shown = rows.slice(0, 16);
-  const max = shown[0]?.count ?? 1;
+  const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState("");
+  const { data } = useFullPanel(dim, loadAll, expanded);
+  const compact = rows.slice(0, 16);
+  const full = data
+    ? data.rows.map((r) => ({ ...r, title: r.title ?? null }))
+    : null;
+  const q = query.trim().toLowerCase();
+  const filtered = full
+    ? full.filter(
+        (r) =>
+          !q ||
+          r.key.toLowerCase().includes(q) ||
+          (r.title ?? "").toLowerCase().includes(q),
+      )
+    : [];
+  const shown = expanded && full ? filtered : compact;
+  const displayTotal = expanded && data ? data.total : total;
+  const sizeCount = size ?? rows.length;
+  const canExpand = !!dim && !!loadAll && sizeCount > compact.length;
+  const max = Math.max(1, ...(expanded && full ? full : compact).map((r) => r.count));
+
+  useEffect(() => {
+    if (!canExpand) setExpanded(false);
+  }, [canExpand]);
   return (
     <section className="rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
-        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">pages</h2>
+        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
+          pages
+          {size != null && (
+            <span className="text-faint" title={`${size} values`}>
+              {" "}
+              · {size}
+            </span>
+          )}
+        </h2>
+        {canExpand && (
+          <button
+            onClick={() => setExpanded((v) => !v)}
+            className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+          >
+            {expanded ? "collapse" : "show all"}
+          </button>
+        )}
       </div>
       <div className="px-3 py-2">
-        {shown.map((r) => {
-          const active = dim ? (selected ?? []).includes(r.key) : false;
-          const filtering = (selected ?? []).length > 0;
-          const dimmed = filtering && !active;
-          const Row = onSelect ? "button" : "div";
-          return (
-            <Row
-              key={r.key}
-              onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
-              className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
-                onSelect ? "hover:bg-panel-2" : ""
-              } ${dimmed ? "opacity-40" : ""}`}
-            >
-              <div className="absolute inset-y-[3px] right-0 left-0">
-                <div
-                  className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
-                  style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-                />
-                {r.parts && r.parts.length > 0
-                  ? (() => {
-                      let left = 0;
-                      return r.parts!.map((p) => {
-                        const width = Math.min(100 - left, (p.count / max) * 100);
-                        const segment = (
-                          <div
-                            key={p.key}
-                            className="absolute inset-y-0 rounded-sm opacity-30"
-                            style={{
-                              left: `${left}%`,
-                              width: `${width}%`,
-                              background: matchColours?.[p.key] ?? "#7dd3fc",
-                            }}
-                          />
-                        );
-                        left += width;
-                        return segment;
-                      });
-                    })()
-                  : matchColour && (r.matched ?? 0) > 0 && (
-                      <div
-                        className="absolute inset-y-0 left-0 rounded-sm opacity-30"
-                        style={{
-                          width: `${Math.min(100, ((r.matched ?? 0) / max) * 100)}%`,
-                          background: matchColour,
-                        }}
-                      />
-                    )}
-              </div>
-              <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
-                {r.key}
-              </span>
-              <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
-                {r.title ?? ""}
-              </span>
-              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
-                {fmt(r.count)}
-              </span>
-              <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
-                {pct(r.count, total)}
-              </span>
-            </Row>
-          );
-        })}
+        {expanded && (
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="filter pages"
+            className="mb-1 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
+          />
+        )}
+        <div className={expanded ? "max-h-[420px] overflow-y-auto" : ""}>
+          {shown.length === 0 && (
+            <p className="py-6 text-center font-mono text-[12px] text-faint">
+              {expanded && q ? "no matching pages" : "no data"}
+            </p>
+          )}
+          {shown.map((r) => {
+            const active = dim ? (selected ?? []).includes(r.key) : false;
+            const filtering = (selected ?? []).length > 0;
+            const dimmed = filtering && !active && !not;
+            const Row = onSelect ? "button" : "div";
+            return (
+              <Row
+                key={r.key}
+                onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
+                className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
+                  onSelect ? "hover:bg-panel-2" : ""
+                } ${dimmed ? "opacity-40" : ""}`}
+              >
+                <div className="absolute inset-y-[3px] right-0 left-0">
+                  <div
+                    className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
+                    style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+                  />
+                </div>
+                <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
+                  {r.key}
+                </span>
+                <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
+                  {r.title ?? ""}
+                </span>
+                <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+                  {fmt(r.count)}
+                </span>
+                <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+                  {pct(r.count, displayTotal)}
+                </span>
+              </Row>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

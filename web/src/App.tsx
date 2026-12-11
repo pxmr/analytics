@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Meta } from "./api";
 import { Audience } from "./Audience";
+import { presetRange, type PresetId } from "./time";
 
-const PRESETS = [
-  { id: "24h", label: "24h", ms: 24 * 3600e3 },
-  { id: "7d", label: "7d", ms: 7 * 86400e3 },
-  { id: "30d", label: "30d", ms: 30 * 86400e3 },
-] as const;
-
-type Preset = (typeof PRESETS)[number]["id"] | "all" | "custom";
+type Preset = PresetId | "all" | "custom";
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -30,13 +25,11 @@ export default function App() {
     return () => ac.abort();
   }, []);
 
-  const apply = (id: (typeof PRESETS)[number]["id"]) => {
-    const p = PRESETS.find((x) => x.id === id)!;
+  const apply = (id: PresetId) => {
     touched.current = true;
-    const to = Date.now();
     base.current = null;
     setPreset(id);
-    setRange({ from: to - p.ms, to });
+    setRange(presetRange(id));
   };
 
   const zoom = (from: number, to: number) => {
@@ -53,7 +46,7 @@ export default function App() {
     }
   };
 
-  const setTime = (id: (typeof PRESETS)[number]["id"] | "all") => {
+  const setTime = (id: PresetId | "all") => {
     if (id === "all") {
       if (!meta) return;
       touched.current = true;

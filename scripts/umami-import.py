@@ -41,7 +41,8 @@ CREATE TABLE view (
   country         TEXT,
   region          TEXT,
   city            TEXT,
-  distinct_id     TEXT
+  distinct_id     TEXT,
+  depth           INTEGER
 );
 CREATE INDEX IF NOT EXISTS view_ts          ON view (ts_ms);
 CREATE INDEX IF NOT EXISTS view_service_ts  ON view (service, ts_ms);
@@ -106,6 +107,19 @@ def main(src: str, db: str) -> None:
         "country, region, city, distinct_id) VALUES (" + ",".join("?" * 18) + ")",
         rows,
     )
+
+    # Depth belongs to the session, not to the current filter or window. Compute
+    # it once so a depth filter is stable.
+    conn.execute(
+        "CREATE TEMP TABLE session_depth AS "
+        "SELECT session, COUNT(*) AS depth FROM view "
+        "WHERE session IS NOT NULL GROUP BY session"
+    )
+    conn.execute(
+        "UPDATE view SET depth = "
+        "(SELECT depth FROM session_depth WHERE session_depth.session = view.session)"
+    )
+    conn.execute("DROP TABLE session_depth")
     conn.commit()
 
     total = conn.execute("select count(*) from view").fetchone()[0]
