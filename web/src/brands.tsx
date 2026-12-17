@@ -1,4 +1,3 @@
-import * as FLAGS from "country-flag-icons/react/3x2";
 import {
   Laptop,
   Monitor,
@@ -7,6 +6,20 @@ import {
   Tablet,
   type LucideIcon,
 } from "lucide-react";
+
+// Keep flags as image assets instead of bundling every React flag component
+// into the main chunk. Only the flags actually on screen are requested.
+const FLAG_URLS: Record<string, string> = {};
+for (const [path, url] of Object.entries(
+  import.meta.glob<string>("../../node_modules/country-flag-icons/3x2/*.svg", {
+    eager: true,
+    query: "?url",
+    import: "default",
+  }),
+)) {
+  const code = path.slice(path.lastIndexOf("/") + 1, -4);
+  FLAG_URLS[code] = url;
+}
 
 /**
  * Non-brand glyphs: device icons and national flags. The branded marks live in
@@ -40,16 +53,23 @@ export function DirectIcon({ size = 14 }: { size?: number }) {
 /** National flags are public-domain symbols, not marks. "??" stays a badge. */
 export function CountryIcon({ code, size = 14 }: { code: string; size?: number }) {
   if (code === "??") return <UnknownBadge size={size} />;
-  const Flag = (FLAGS as Record<string, React.ComponentType<{ className?: string }>>)[
-    code.toUpperCase()
-  ];
-  if (!Flag) return <UnknownBadge size={size} />;
+  const src = FLAG_URLS[code.toUpperCase()];
+  if (!src) return <UnknownBadge size={size} />;
   return (
     <span
       className="inline-flex select-none overflow-hidden rounded-[2px]"
       style={{ width: size, height: size }}
     >
-      <Flag className="h-full w-full object-cover" />
+      <img
+        src={src}
+        width={size}
+        height={size}
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-cover"
+      />
     </span>
   );
 }

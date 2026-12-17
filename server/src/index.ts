@@ -568,7 +568,25 @@ app.get("/api/audience/series", (c) => {
 
 const STATIC_DIR = process.env.STATIC_DIR ?? path.join(ROOT, "web", "dist");
 if (existsSync(STATIC_DIR)) {
-  app.get("/", serveStatic({ root: STATIC_DIR, path: "index.html" }));
+  app.get(
+    "/assets/*",
+    serveStatic({
+      root: STATIC_DIR,
+      onFound: (_path, c) => {
+        c.header("Cache-Control", "public, max-age=31536000, immutable");
+      },
+    }),
+  );
+  app.get(
+    "/",
+    serveStatic({
+      root: STATIC_DIR,
+      path: "index.html",
+      onFound: (_path, c) => {
+        c.header("Cache-Control", "no-cache");
+      },
+    }),
+  );
   app.get("/*", serveStatic({ root: STATIC_DIR }));
 }
 

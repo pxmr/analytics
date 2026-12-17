@@ -177,7 +177,7 @@ export function Chart({ data, colours, labelOf, stacked, onZoom, onReset }: Prop
 
   return (
     <div ref={wrap} className="relative w-full">
-      <div ref={host} className="w-full" />
+      <div ref={host} className="w-full" style={{ height: HEIGHT }} />
       {tip && data && (
         <div
           className="pointer-events-none absolute z-10 w-[218px] rounded border border-line-2 bg-panel-2/95 p-2 font-mono text-[12px] shadow-lg backdrop-blur"

@@ -324,6 +324,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
         </div>
       </section>
 
+      {overview && series && (
+        <>
       <div className="py-2">
         <div
           ref={legendRef}
@@ -550,7 +552,8 @@ export function Audience({ from, to, preset, hasAll, onPreset, onZoom, onReset }
           </div>
         </div>
       </div>
-
+        </>
+      )}
     </main>
   );
 }
