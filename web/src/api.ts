@@ -77,10 +77,8 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const qs = (from: number, to: number, service = "all") =>
-  `from=${Math.round(from)}&to=${Math.round(to)}${
-    service && service !== "all" ? `&service=${encodeURIComponent(service)}` : ""
-  }`;
+const qs = (from: number, to: number) =>
+  `from=${Math.round(from)}&to=${Math.round(to)}`;
 
 const fqs2 = (filters: Filters) =>
   Object.entries(filters)
@@ -96,39 +94,36 @@ export const api = {
   audienceOverview: (
     from: number,
     to: number,
-    service: string,
     filters: Filters,
     op: IncludeOp,
     signal?: AbortSignal,
   ) =>
     get<AudienceOverview>(
-      `/api/audience/overview?${qs(from, to, service)}${fqs2(filters)}&op=${op}`,
+      `/api/audience/overview?${qs(from, to)}${fqs2(filters)}&op=${op}`,
       signal,
     ),
   audiencePanel: (
     from: number,
     to: number,
-    service: string,
     dim: string,
     filters: Filters,
     op: IncludeOp,
     signal?: AbortSignal,
   ) =>
     get<AudiencePanel>(
-      `/api/audience/panel?${qs(from, to, service)}&dim=${dim}${fqs2(filters)}&op=${op}`,
+      `/api/audience/panel?${qs(from, to)}&dim=${dim}${fqs2(filters)}&op=${op}`,
       signal,
     ),
   audienceSeries: (
     from: number,
     to: number,
-    service: string,
     group: AudienceGroup,
     filters: Filters,
     op: IncludeOp,
     signal?: AbortSignal,
   ) =>
     get<AudienceSeries>(
-      `/api/audience/series?${qs(from, to, service)}&group=${group}${fqs2(filters)}&op=${op}`,
+      `/api/audience/series?${qs(from, to)}&group=${group}${fqs2(filters)}&op=${op}`,
       signal,
     ),
 };

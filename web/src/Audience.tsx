@@ -59,7 +59,6 @@ const byDepth = (rows: CountRow[]) =>
 type Props = {
   from: number;
   to: number;
-  service: string;
   preset: string;
   hasAll: boolean;
   onPreset: (id: PresetId | "all") => void;
@@ -70,7 +69,6 @@ type Props = {
 export function Audience({
   from,
   to,
-  service,
   preset,
   hasAll,
   onPreset,
@@ -91,15 +89,15 @@ export function Audience({
   const filtersKey = JSON.stringify(filters);
   const loadPanel = useCallback(
     (dim: string, signal?: AbortSignal) =>
-      api.audiencePanel(from, to, service, dim, filters, op, signal),
-    [from, to, service, filters, op],
+      api.audiencePanel(from, to, dim, filters, op, signal),
+    [from, to, filters, op],
   );
 
   useEffect(() => {
     const ac = new AbortController();
     Promise.all([
-      api.audienceOverview(from, to, service, filters, op, ac.signal),
-      api.audienceSeries(from, to, service, group, filters, op, ac.signal),
+      api.audienceOverview(from, to, filters, op, ac.signal),
+      api.audienceSeries(from, to, group, filters, op, ac.signal),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -109,7 +107,7 @@ export function Audience({
     return () => ac.abort();
     // filters is serialised: its identity changes on every toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, service, group, filtersKey, op]);
+  }, [from, to, group, filtersKey, op]);
 
   /** A panel or legend click selects a value. The dimension's polarity decides
    *  whether that selection includes or excludes it. */

@@ -30,8 +30,6 @@ it.
 - Hover a bucket for its date, total, and the eight largest lines behind it.
 - Zoom or brush to change the window; the KPIs and panels follow. Double-click
   to reset.
-- The header scopes the whole screen to one service (`all` by default); the
-  KPIs, chart, panels, and filters all follow the selection.
 
 ## Filters
 
@@ -49,8 +47,7 @@ it.
 - In the ungrouped view the chips toggle series visibility instead of
   filtering; at least one measure stays visible.
 - In the `service` chart, the legend chips behave like any other category: you
-  can select one service or both. The header scope remains a separate
-  whole-screen constraint.
+  can select one service or both.
 
 ## KPIs and panels
 
