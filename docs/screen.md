@@ -18,9 +18,11 @@ it.
 ## Chart
 
 - One chart: `views / sessions / visits`, or one line per kind for any
-  dimension: `service`, `country`, `device`, `browser`, `os`, `language`,
-  `referrer`, `referrer path`, `page`, `page title`, `screen`, `query string`,
-  `city`, `region`.
+  dimension. The chart opens grouped by `service`; switching to
+  `views / sessions` shows the combined measures. Dimensions: `service`,
+  `country`, `device`, `browser`, `os`, `language`, `referrer`,
+  `referrer path`, `page`, `page title`, `screen`, `query string`, `city`,
+  `region`.
 - Every line is drawn from zero, overlapping, never stacked. All categories are
   shown; nothing is capped or hidden.
 - Colours are semantic where a kind has one (Android green, Windows blue,

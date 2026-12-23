@@ -30,8 +30,8 @@ import { Chart } from "./Chart";
 import { PRESETS, type PresetId } from "./time";
 
 const GROUPS: { id: AudienceGroup; label: string }[] = [
-  { id: "none", label: "views / sessions" },
   { id: "service", label: "service" },
+  { id: "none", label: "views / sessions" },
   { id: "country", label: "country" },
   { id: "device", label: "device" },
   { id: "browser", label: "browser" },
@@ -83,7 +83,7 @@ export function Audience({
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [filters, setFilters] = useState<Filters>({});
   const [op, setOp] = useState<IncludeOp>("and");
-  const [group, setGroup] = useState<AudienceGroup>("none");
+  const [group, setGroup] = useState<AudienceGroup>("service");
   const [stacked, setStacked] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
