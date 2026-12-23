@@ -83,6 +83,7 @@ export function Audience({
   const [op, setOp] = useState<IncludeOp>("and");
   const [group, setGroup] = useState<AudienceGroup>("service");
   const [stacked, setStacked] = useState(false);
+  const [hiddenMeasures, setHiddenMeasures] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const legendRef = useRef<HTMLDivElement>(null);
@@ -123,6 +124,23 @@ export function Audience({
       return next;
     });
 
+  const toggleMeasure = (name: string) => {
+    if (!series) return;
+    setHiddenMeasures((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        const anotherVisible = series.series.some(
+          (s) => s.name !== name && !next.has(s.name),
+        );
+        if (!anotherVisible) return prev;
+        next.add(name);
+      }
+      return next;
+    });
+  };
+
   const togglePolarity = (dim: string) =>
     setFilters((prev) => {
       const current = prev[dim];
@@ -156,7 +174,11 @@ export function Audience({
   const legend: { name: string; count: number; selected: boolean }[] = (() => {
     if (!series) return [];
     if (group === "none") {
-      return series.series.map((s) => ({ name: s.name, count: s.total, selected: false }));
+      return series.series.map((s) => ({
+        name: s.name,
+        count: s.total,
+        selected: !hiddenMeasures.has(s.name),
+      }));
     }
     const all = series.categories ?? series.series.map((s) => ({ key: s.name, count: s.total }));
     const current = filters[group];
@@ -184,6 +206,15 @@ export function Audience({
       colours[c.key] = colorOf(c.key, i);
     });
   }
+
+  const visibleMeasures = legend.filter((item) => item.selected).length;
+  const chartData =
+    group === "none" && series
+      ? {
+          ...series,
+          series: series.series.filter((s) => !hiddenMeasures.has(s.name)),
+        }
+      : series;
 
   const includeAll = () => {
     if (group === "none") return;
@@ -311,7 +342,7 @@ export function Audience({
 
       <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
         <Chart
-          data={series}
+          data={chartData}
           colours={colours}
           labelOf={
             group === "browser"
@@ -344,27 +375,30 @@ export function Audience({
             expanded ? "max-h-[104px] flex-wrap overflow-y-auto" : "flex-nowrap overflow-hidden"
           }`}
         >
-        {legend.map(({ name, count, selected }, i) =>
-          group === "none" ? (
-            <div
-              key={name}
-              className="flex shrink-0 items-center gap-1.5 rounded border border-line-2 bg-panel-2 px-2 py-1 font-mono text-[12px] text-fg"
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: colorOf(name, i) }}
-              />
-              {displayValue(group, name)}
-              <span className="text-faint">{fmt(count)}</span>
-            </div>
-          ) : (
+        {legend.map(({ name, count, selected }, i) => (
           <button
             key={name}
-            onClick={() => toggleValue(group, name)}
-            className={`flex shrink-0 items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
-              selected
-                ? "border-accent/50 bg-accent/10 text-fg"
-                : "border-line-2 bg-panel-2 text-fg"
+            onClick={() =>
+              group === "none" ? toggleMeasure(name) : toggleValue(group, name)
+            }
+            aria-pressed={selected}
+            title={
+              group === "none"
+                ? selected
+                  ? visibleMeasures === 1
+                    ? "at least one measure is required"
+                    : "hide series"
+                  : "show series"
+                : undefined
+            }
+            className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
+              group === "none"
+                ? selected
+                  ? "border-line-2 bg-panel-2 text-fg"
+                  : "border-line bg-panel text-faint opacity-60 hover:opacity-100"
+                : selected
+                  ? "border-accent/50 bg-accent/10 text-fg"
+                  : "border-line-2 bg-panel-2 text-fg"
             }`}
           >
             <span
@@ -374,8 +408,7 @@ export function Audience({
             {displayValue(group, name)}
             <span className="text-faint">{fmt(count)}</span>
           </button>
-          ),
-        )}
+        ))}
         </div>
         {(overflowing || expanded) && (
           <div className="mt-1 text-center">

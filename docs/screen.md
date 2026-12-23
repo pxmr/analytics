@@ -46,8 +46,8 @@ it.
   keeps them visible and reversible.
 - A panel shows the filtered data; the panel of the filtered dimension keeps
   all its values so the selection can be widened.
-- In the ungrouped view the chips are measures, not filters, and are not
-  clickable.
+- In the ungrouped view the chips toggle series visibility instead of
+  filtering; at least one measure stays visible.
 - In the `service` chart, the legend chips behave like any other category: you
   can select one service or both. The header scope remains a separate
   whole-screen constraint.
