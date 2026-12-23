@@ -1,4 +1,4 @@
-# collector — raw in, projection out
+# collector: raw in, projection out
 
 Two stages, run in order. Neither writes to the edge, the apps, or the source
 logs. Go, stdlib + one SQLite driver, no cgo.
@@ -46,8 +46,8 @@ go build -o bin/collector ./collector
 - **One writer at a time.** A `.lock` file next to the database is taken with
   `flock`; a second run exits immediately.
 - **Retention never deletes un-ingested raw.** `prune` only removes an archive
-  that has an ingest cursor, so the one unrecoverable mistake — losing a file
-  that was never projected — cannot happen. Derived rows are kept forever.
+  that has an ingest cursor, so the one unrecoverable mistake, losing a file
+  that was never projected, cannot happen. Derived rows are kept forever.
 - **Truncation is handled.** If a file shrinks below its cursor (copytruncate,
   `> file`), its rows for that inode are dropped and it is re-ingested from
   zero instead of stalling forever.
@@ -105,7 +105,7 @@ docker run --rm -v edge_access-logs:/logs:ro -v /var/lib/analytics:/data \
 ```
 
 The image is `scratch` + one static binary (~11 MB). It runs as root **inside**
-the container on purpose — that is the only way to read the volume — so the
+the container on purpose (that is the only way to read the volume), so the
 sandbox does the work instead: read-only root filesystem, `network_mode: none`,
 `cap_drop: ALL`, `no-new-privileges`, and only the two mounts it needs.
 

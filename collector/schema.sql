@@ -1,4 +1,4 @@
--- analytics — SQLite schema (draft)
+-- analytics: SQLite schema (draft)
 --
 -- Rules this schema is built to keep:
 --   1. One row per request. Nothing is aggregated at write time.

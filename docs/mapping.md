@@ -36,7 +36,7 @@ Coverage is every site that imports the logging snippet. Currently `unrom`,
 | log path                          | column        | rule                                            |
 | --------------------------------- | ------------- | ----------------------------------------------- |
 | `ts`                              | `ts_ms`       | `round(ts * 1000)`; UTC, sub-second kept        |
-| — (file name)                     | `service`     | file stem, no extension                         |
+| (file name)                       | `service`     | file stem, no extension                         |
 | `request.host`                    | `host`        | as received; `www.` aliases stay distinct       |
 | `request.method`                  | `method`      | upper-case as logged                            |
 | `request.uri`                     | `path`        | split on `?`, keep the path only                |
@@ -52,7 +52,7 @@ Coverage is every site that imports the logging snippet. Currently `unrom`,
 `client_ip` is the address Caddy resolved after its `trusted_proxies`; with no
 proxy in front it equals `remote_ip`. This host terminates TLS itself and DNS
 points straight at it, so both are the visitor's real address. Verify this again
-if a CDN is ever put in front — otherwise every country becomes the CDN's.
+if a CDN is ever put in front; otherwise every country becomes the CDN's.
 
 ## Derived fields
 

@@ -27,7 +27,7 @@ all marks except the ones listed below:
   `scriblihelp.com` referrer redirects there.
 - Murena Find: the 48 × 48 favicon from
   [murena.qwant.com](https://murena.qwant.com/favicon.ico), used as-is. The
-  site is “Murena Find — Search powered by Qwant”, distinct from Qwant itself.
+  site is Murena Find, a search powered by Qwant, distinct from Qwant itself.
 - Startpage: the 192 × 192 favicon from
   [startpage.com](https://cdn.startpage.com/sp/cdn/favicons/android-icon-192x192.png),
   downscaled to 128 × 128.

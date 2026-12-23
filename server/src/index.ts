@@ -93,7 +93,7 @@ const PANEL_DIMS: Record<string, { by: "views" | "sessions" }> = {
   path: { by: "views" },
 };
 
-/** exclude=device:mobile — an exclusion applies to every dimension and panel,
+/** exclude=device:mobile. An exclusion applies to every dimension and panel,
  *  not just to the line it was clicked on. */
 /** A missing value is not a category: rank it last however large it is. */
 const isUnknown = (key: string) => key === "??" || key.toLowerCase() === "unknown";
@@ -127,7 +127,7 @@ const dimKey = (byDim: Record<string, string[]>, join: string) =>
     .map((d) => `${d}${join}${byDim[d].join(",")}`)
     .join("|") || "-";
 
-/** include=device:mobile — positive selection. op decides how the dimensions
+/** include=device:mobile. Positive selection. op decides how the dimensions
  *  combine: AND narrows, OR takes the union. Values inside one dimension are
  *  always ORed. */
 function inclusionSql(
@@ -149,7 +149,7 @@ function inclusionSql(
   return { sql: ` and ${op === "or" ? `(${joined})` : joined}`, params };
 }
 
-/** exclude=device:mobile — negative selection, applied the same way. */
+/** exclude=device:mobile. Negative selection, applied the same way. */
 function exclusionSql(byDim: Record<string, string[]>, skip?: string) {
   const parts: string[] = [];
   const params: string[] = [];

@@ -18,7 +18,7 @@ it.
 ## Chart
 
 - One chart: `views / sessions / visits`, or one line per kind for any
-  dimension — `service`, `country`, `device`, `browser`, `os`, `language`,
+  dimension: `service`, `country`, `device`, `browser`, `os`, `language`,
   `referrer`, `referrer path`, `page`, `page title`, `screen`, `query string`,
   `city`, `region`.
 - Every line is drawn from zero, overlapping, never stacked. All categories are
@@ -33,8 +33,8 @@ it.
 
 ## Filters
 
-- Clicking a category chip **selects that value for the whole query** — KPIs,
-  panels, and every other dimension — and keeps the selection when you switch
+- Clicking a category chip **selects that value for the whole query** (KPIs,
+  panels, and every other dimension) and keeps the selection when you switch
   tabs, until you click it again.
 - Each selected dimension shows `=` or `≠` in the filter row; `≠` excludes its
   values instead.

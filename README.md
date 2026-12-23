@@ -9,10 +9,10 @@ every number traceable to a row Umami wrote.
 
 ## Documentation
 
-- [Screen guide](docs/screen.md) — chart, filters, panels, labels, and design rules.
-- [Data mapping](docs/mapping.md) — Caddy access log fields and collector projection.
-- [Collector](collector/README.md) — separate raw log archive and ingest pipeline.
-- [Third-party notices](THIRD-PARTY.md) — marks, assets, fonts, and dependencies.
+- [Screen guide](docs/screen.md): chart, filters, panels, labels, and design rules.
+- [Data mapping](docs/mapping.md): Caddy access log fields and collector projection.
+- [Collector](collector/README.md): separate raw log archive and ingest pipeline.
+- [Third-party notices](THIRD-PARTY.md): marks, assets, fonts, and dependencies.
 
 ## Quick start
 
@@ -66,5 +66,5 @@ cd collector && go vet ./... && go test ./...
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Third-party notices are in
+MIT license. See [LICENSE](LICENSE). Third-party notices are in
 [THIRD-PARTY.md](THIRD-PARTY.md).

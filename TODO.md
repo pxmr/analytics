@@ -13,11 +13,11 @@ Ordered by what unblocks the most. Nothing here is a bug; the app works.
 
 ## Product
 
-- [ ] **Journeys** — ordered paths per `visit_id` (2,189 visits are already
+- [ ] **Journeys**: ordered paths per `visit_id` (2,189 visits are already
       stored). The natural next view.
 - [ ] **Entry and exit pages** per visit, plus dwell time from the gap between
       a page's view and the next within a visit.
-- [ ] **Fingerprint outliers** — surface a single screen/UA/country combination
+- [ ] **Fingerprint outliers**: surface a single screen/UA/country combination
       that owns a large share of a day. This is how the `1600x1600` automation
       was found (471 views, one fingerprint); it deserves a view, not a manual
       SQL query.
@@ -38,7 +38,7 @@ Ordered by what unblocks the most. Nothing here is a bug; the app works.
 
 - [ ] Bind the API to `127.0.0.1` by default; it currently listens on `*:8787`.
       Fine for a laptop, not for anything reachable.
-- [ ] No auth, no CORS policy, no rate limit — acceptable while local-only,
+- [ ] No auth, no CORS policy, no rate limit: acceptable while local-only,
       a blocker if the UI is ever deployed.
 
 ## Collector (deployed, stable)
@@ -48,7 +48,7 @@ Ordered by what unblocks the most. Nothing here is a bug; the app works.
 - [ ] GeoIP databases refresh monthly by hand; a timer or a note in the unit
       would make that reliable.
 - [ ] Schema loading still strips `--` and splits on `;`. Correct today,
-      fragile in principle — `PRAGMA user_version` + numbered migrations is the
+      fragile in principle; `PRAGMA user_version` + numbered migrations is the
       boring fix.
 - [ ] `modernc.org/sqlite` caps ingest at roughly 10k rows/s. Fine at 25k/day;
       the lever if a multi-year backfill is ever needed is `mattn/go-sqlite3`.
