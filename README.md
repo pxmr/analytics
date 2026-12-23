@@ -34,8 +34,8 @@ it.
 - Hover a bucket for its date, total, and the eight largest lines behind it.
 - Zoom or brush to change the window; the KPIs and panels follow. Double-click
   to reset.
-- The query line states exactly what is on screen, e.g.
-  `pageviews · service: unrom · by country · 28 Oct → 07 Dec · 1d buckets`.
+- The header scopes the whole screen to one service (`all` by default); the
+  KPIs, chart, panels, and filters all follow the selection.
 - Clicking a category chip **selects that value for the whole query** — KPIs,
   panels, and every other dimension — and keeps the selection when you switch
   tabs, until you click it again. Each selected dimension shows `=` or `≠` in

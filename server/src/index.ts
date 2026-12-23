@@ -48,6 +48,9 @@ app.get("/api/meta", (c) =>
   c.json(
     memo("meta", () => ({
       range: q("select min(ts_ms) as min, max(ts_ms) as max from view")[0],
+      services: q(
+        "select service as key, count(*) as count from view group by 1 order by 2 desc, 1",
+      ).map((r) => ({ key: String(r.key), count: Number(r.count) })),
     })),
   ),
 );
@@ -175,6 +178,7 @@ function audienceWindow(c: {
   return {
     from,
     to,
+    scope: scoped ? (service as string) : "all",
     scopeSql,
     scopeParams,
     where: scopeSql + included.sql + excluded.sql,
@@ -187,7 +191,7 @@ function audienceWindow(c: {
 }
 
 app.get("/api/audience/overview", (c) => {
-  const { from, to, scopeSql, scopeParams, key, inc, exc, op } = audienceWindow(c);
+  const { from, to, scope, scopeSql, scopeParams, key, inc, exc, op } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
 
   // The full filter, used for the totals and the depth distribution.
@@ -197,7 +201,7 @@ app.get("/api/audience/overview", (c) => {
     return { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
   };
 
-  const body = memo(`aud:${key}:${from}:${to}`, () => {
+  const body = memo(`aud:${scope}:${key}:${from}:${to}`, () => {
     const all = whereFor();
     const totals = q(
       `select count(*) as views, count(distinct session) as sessions,
@@ -296,11 +300,12 @@ app.get("/api/audience/overview", (c) => {
     };
 
     const pathRows = group("path", "views", "path", 16);
+    const titleScope = scopeParams.length ? " and x.service = ?" : "";
     const titles = pathRows.length
       ? q(
           `select v.path as key,
                   (select x.title from view x
-                    where x.path = v.path and x.ts_ms >= ? and x.ts_ms <= ?
+                    where x.path = v.path and x.ts_ms >= ? and x.ts_ms <= ?${titleScope}
                       and x.title is not null
                     order by x.ts_ms desc limit 1) as title
              from view v
@@ -309,6 +314,7 @@ app.get("/api/audience/overview", (c) => {
             group by 1`,
           from,
           to,
+          ...scopeParams,
           from,
           to,
           ...pathRows.map((r) => r.key),
@@ -354,7 +360,7 @@ app.get("/api/audience/overview", (c) => {
 // One panel, every row. The overview stays compact; this is fetched only when
 // a card is expanded.
 app.get("/api/audience/panel", (c) => {
-  const { from, to, key, inc, exc, op, scopeSql, scopeParams } = audienceWindow(c);
+  const { from, to, scope, key, inc, exc, op, scopeSql, scopeParams } = audienceWindow(c);
   const dim = c.req.query("dim") ?? "";
   const panel = PANEL_DIMS[dim];
   if (!panel) return c.json({ error: "unknown panel" }, 400);
@@ -365,7 +371,7 @@ app.get("/api/audience/panel", (c) => {
   const params = [...scopeParams, ...i.params, ...e.params];
   const agg = panel.by === "sessions" ? "count(distinct session)" : "count(*)";
 
-  const body = memo(`panel:${dim}:${key}:${from}:${to}`, () => {
+  const body = memo(`panel:${dim}:${scope}:${key}:${from}:${to}`, () => {
     const total = Number(
       q(
         `select ${agg} as n from view
@@ -376,6 +382,7 @@ app.get("/api/audience/panel", (c) => {
       )[0].n,
     );
 
+    const titleScope = scopeParams.length ? " and x.service = ?" : "";
     const rows =
       dim === "path"
         ? q(
@@ -386,7 +393,7 @@ app.get("/api/audience/panel", (c) => {
              )
              select rows.key as key, rows.count as count,
                     (select x.title from view x
-                      where x.path = rows.key and x.ts_ms >= ? and x.ts_ms <= ?
+                      where x.path = rows.key and x.ts_ms >= ? and x.ts_ms <= ?${titleScope}
                         and x.title is not null
                       order by x.ts_ms desc limit 1) as title
                from rows order by rows.count desc, rows.key`,
@@ -395,6 +402,7 @@ app.get("/api/audience/panel", (c) => {
             ...params,
             from,
             to,
+            ...scopeParams,
           )
         : q(
             `select ${AUD_GROUPS[dim]} as key, ${agg} as count
@@ -424,12 +432,15 @@ app.get("/api/audience/panel", (c) => {
 });
 
 app.get("/api/audience/series", (c) => {
-  const { from, to, where, params, key, inc, exc, op, scopeSql, scopeParams } = audienceWindow(c);
+  const { from, to, scope, where, params, key, inc, exc, op, scopeSql, scopeParams } =
+    audienceWindow(c);
   const { step, label } = pickStep(to - from);
   const groupParam = c.req.query("group") ?? "none";
   const group = AUD_GROUPS[groupParam] ? groupParam : "none";
 
-  const body = memo(`audse:${group}:${where}:${params.join(",")}:${key}:${from}:${to}`, () => {
+  const body = memo(
+    `audse:${group}:${scope}:${where}:${params.join(",")}:${key}:${from}:${to}`,
+    () => {
     const first = Math.ceil(from / step) * step;
     const last = Math.floor(to / step) * step;
     const x: number[] = [];
