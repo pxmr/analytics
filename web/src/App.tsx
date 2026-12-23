@@ -97,6 +97,7 @@ export default function App() {
         from={range.from}
         to={range.to}
         service={service}
+        onService={setService}
         preset={preset}
         hasAll={!!meta}
         onPreset={setTime}

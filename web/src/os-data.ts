@@ -6,6 +6,7 @@ import linuxLogo from "./assets/os/linux.svg";
 import macosLogo from "./assets/os/macos.png";
 import windowsLogo from "./assets/os/windows.svg";
 import windows7Logo from "./assets/os/windows7.svg";
+import windows8Logo from "./assets/os/windows8.svg";
 
 /**
  * OS values are user-agent strings too. The raw value is the key; this table
@@ -29,6 +30,8 @@ const OS: Record<string, OsMeaning> = {
   // Version-specific marks keep historical rows accurate; Windows 10/11 uses
   // the current flag above, so a future version does not rewrite this one.
   "windows 7": { label: "Windows 7", mark: markImage(windows7Logo) },
+  "windows 8": { label: "Windows 8", mark: markImage(windows8Logo) },
+  "windows 8.1": { label: "Windows 8.1", mark: markImage(windows8Logo) },
   linux: { label: "Linux", mark: markImage(linuxLogo) },
   ios: { label: "iOS", mark: markImage(appleLogo, 0.85) },
   // The Finder PNG has transparent padding; scale it up so the visible tile

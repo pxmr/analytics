@@ -56,6 +56,7 @@ export type IncludeOp = "and" | "or";
 
 export type AudienceGroup =
   | "none"
+  | "service"
   | "country"
   | "device"
   | "browser"

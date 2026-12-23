@@ -24,9 +24,9 @@ it.
 ## The screen
 
 - One chart: `views / sessions / visits`, or one line per kind for any
-  dimension — `country`, `device`, `browser`, `os`, `language`, `referrer`,
-  `referrer path`, `page`, `page title`, `screen`, `query string`, `city`,
-  `region`.
+  dimension — `service`, `country`, `device`, `browser`, `os`, `language`,
+  `referrer`, `referrer path`, `page`, `page title`, `screen`, `query string`,
+  `city`, `region`.
 - Every line is drawn from zero, overlapping, never stacked. All categories are
   shown; nothing is capped or hidden.
 - Colours are semantic where a kind has one (Android green, Windows blue,
@@ -69,15 +69,17 @@ service. Browser marks come from
 [browser-logos](https://github.com/alrra/browser-logos) (MIT; see
 `web/src/assets/browser/LICENSE`); OS marks come from
 [SVG Logos](https://github.com/gilbarbara/logos) (CC0; see
-`web/src/assets/os/LICENSE`). Two OS marks come from Wikimedia Commons: the
-Windows 7 flag (`web/src/assets/os/windows7.SOURCE.md`) and the macOS Finder
-face (`web/src/assets/os/macos.SOURCE.md`), both public domain and both
-trademarks of their owners. Referrer marks come from
+`web/src/assets/os/LICENSE`). Three OS marks come from Wikimedia Commons: the
+Windows 7 flag (`web/src/assets/os/windows7.SOURCE.md`), the Windows 8 flag
+(`web/src/assets/os/windows8.SOURCE.md`), and the macOS Finder
+face (`web/src/assets/os/macos.SOURCE.md`), all public domain and trademarks
+of their owners. Referrer marks come from
 [theSVG](https://github.com/glincker/thesvg) (MIT; see
 `web/src/assets/referrer/LICENSE`), except the AyuGram and exteraGram app icons
 from their official repositories, the F-Droid logo and OceanHero mark cropped
 from their official sites, the Doubao avatar from its official site, the Yahoo
-tile (Simple Icons, CC0), and the Scribli, Murena Find and Startpage favicons
+tile, GitHub mark and Mastodon mark (Simple Icons, CC0), and the Scribli, Murena
+Find and Startpage favicons
 (see `web/src/assets/referrer/SOURCE.md`).
 The marks themselves are trademarks of their respective owners and are used
 only for identification, with no endorsement implied.

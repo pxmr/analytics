@@ -9,8 +9,10 @@ import ecosiaLogo from "./assets/referrer/ecosia.svg";
 import exteragramLogo from "./assets/referrer/exteragram.png";
 import facebookLogo from "./assets/referrer/facebook.svg";
 import fDroidLogo from "./assets/referrer/fdroid.png";
+import githubLogo from "./assets/referrer/github.svg";
 import googleLogo from "./assets/referrer/google.svg";
 import kagiLogo from "./assets/referrer/kagi.svg";
+import mastodonLogo from "./assets/referrer/mastodon.svg";
 import murenaLogo from "./assets/referrer/murena.png";
 import oceanheroLogo from "./assets/referrer/oceanhero.png";
 import openaiLogo from "./assets/referrer/openai.svg";
@@ -44,8 +46,10 @@ const MARKS: Record<string, Mark> = {
   exteragram: { src: exteragramLogo },
   facebook: { src: facebookLogo },
   fdroid: { src: fDroidLogo },
+  github: { src: githubLogo },
   google: { src: googleLogo },
   kagi: { src: kagiLogo },
+  mastodon: { src: mastodonLogo },
   murena: { src: murenaLogo },
   oceanhero: { src: oceanheroLogo },
   openai: { src: openaiLogo },
@@ -86,6 +90,8 @@ const RULES: [RegExp, string][] = [
   [/twitter|(^|\.)x\.com(\.|$)|(^|\.)t\.co$/, "x"],
   [/murena\.qwant\.com$/, "murena"],
   [/qwant/, "qwant"],
+  [/(^|\.)github\.com(\.|$)/, "github"],
+  [/(^|\.)mastodon\.social(\.|$)/, "mastodon"],
 ];
 
 export function ReferrerIcon({

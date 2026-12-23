@@ -20,6 +20,8 @@ all marks except the ones listed below:
 - Yahoo: the `Y!` mark from
   [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0) on the
   official `#6001d2` favicon background.
+- GitHub and Mastodon: the bare marks from
+  [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0).
 - Scribli: the 48 × 48 favicon from
   [scrib.li](https://scrib.li/favicon.ico), used as-is. The
   `scriblihelp.com` referrer redirects there.
@@ -45,6 +47,7 @@ the `brave-browser` variant, flattened: the two gradient overlay paths were
 removed and the shield set to the official Brave orange, leaving an orange
 shield, white lion and transparent exterior. The Bing mark is rendered at 80%
 inside its box so it does not dominate the square. The `x` and `qwant` paths
-were changed to `#e7e9ea` so they remain visible on the dark panel. The marks
-themselves remain trademarks of their owners and are used only to identify the
-named service.
+were changed to `#e7e9ea` so they remain visible on the dark panel; the GitHub
+path uses `#e7e9ea` for the same reason. Mastodon uses its brand purple
+`#6364ff`. The marks themselves remain trademarks of their owners and are
+used only to identify the named service.

@@ -63,6 +63,7 @@ app.get("/api/meta", (c) =>
 /** Dimensions the audience chart can split into one line per kind, and that a
  *  legend chip can exclude from the whole query. */
 const AUD_GROUPS: Record<string, string> = {
+  service: "service",
   country: "coalesce(country, '??')",
   device: "coalesce(device, 'unknown')",
   browser: "coalesce(browser, 'unknown')",
