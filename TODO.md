@@ -4,13 +4,12 @@ Ordered by what unblocks the most. Nothing here is a bug; the app works.
 
 ## Before the repo goes public
 
-- [ ] Add `LICENSE` (MIT matches the other repos). Without one a public repo is
+- [x] Add `LICENSE` (MIT matches the other repos). Without one a public repo is
       all-rights-reserved by default.
-- [ ] Add `THIRD-PARTY.md` with the notices that require shipping their text:
+- [x] Add `THIRD-PARTY.md` with the notices that require shipping their text:
       Lucide (ISC), country-flag-icons (MIT), Simple Icons (CC0 artwork; marks
       belong to their owners), plus the npm dependencies.
-- [ ] Pin GitHub Actions to commit SHAs instead of `@v4`/`@v5` (supply chain).
-- [ ] Add a `gitleaks` step so a future `visitor.key`/`.env` cannot be committed.
+- [x] Pin GitHub Actions to commit SHAs instead of `@v4`/`@v5` (supply chain).
 
 ## Product
 

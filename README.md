@@ -134,3 +134,8 @@ from the edge host on a timer; see `edge/stacks/analytics`. The collector's
 Prototype view, running locally on real data (5,725 pageviews, 1,938 sessions,
 2,602 visits). Next candidates: journeys (ordered paths per `visit_id`), entry
 and exit pages, dwell time.
+
+## License
+
+MIT — see `LICENSE`. Third-party marks, assets, and dependencies are listed in
+`THIRD-PARTY.md`.
