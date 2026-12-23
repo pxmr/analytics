@@ -60,7 +60,6 @@ type Props = {
   from: number;
   to: number;
   service: string;
-  onService: (service: string) => void;
   preset: string;
   hasAll: boolean;
   onPreset: (id: PresetId | "all") => void;
@@ -72,7 +71,6 @@ export function Audience({
   from,
   to,
   service,
-  onService,
   preset,
   hasAll,
   onPreset,
@@ -114,11 +112,7 @@ export function Audience({
 
   /** A panel or legend click selects a value. The dimension's polarity decides
    *  whether that selection includes or excludes it. */
-  const toggleValue = (dim: string, value: string) => {
-    if (dim === "service") {
-      onService(service === value ? "all" : value);
-      return;
-    }
+  const toggleValue = (dim: string, value: string) =>
     setFilters((prev) => {
       const next = { ...prev };
       const current = next[dim] ?? { values: [], not: false };
@@ -128,7 +122,6 @@ export function Audience({
       else next[dim] = { ...current, values: [...values] };
       return next;
     });
-  };
 
   const togglePolarity = (dim: string) =>
     setFilters((prev) => {
@@ -166,13 +159,6 @@ export function Audience({
       return series.series.map((s) => ({ name: s.name, count: s.total, selected: false }));
     }
     const all = series.categories ?? series.series.map((s) => ({ key: s.name, count: s.total }));
-    if (group === "service") {
-      return all.map((c) => ({
-        name: c.key,
-        count: c.count,
-        selected: service === c.key,
-      }));
-    }
     const current = filters[group];
     // An excluded value is already gone from the data and the chart; hide it
     // from the legend too. Positive selections stay so they can be widened.
@@ -200,7 +186,7 @@ export function Audience({
   }
 
   const includeAll = () => {
-    if (group === "none" || group === "service") return;
+    if (group === "none") return;
     setFilters((prev) => {
       const next = { ...prev };
       delete next[group];
@@ -209,7 +195,7 @@ export function Audience({
   };
 
   const excludeAll = () => {
-    if (!series || group === "none" || group === "service") return;
+    if (!series || group === "none") return;
     // categories honours this dimension's own exclusion, so re-add the values
     // already excluded to keep "exclude all" exhaustive.
     const names = [
@@ -311,7 +297,7 @@ export function Audience({
             {g.label}
           </button>
         ))}
-        {group !== "none" && group !== "service" && series && (
+        {group !== "none" && series && (
           <div className="ml-auto flex items-center gap-0.5 pl-2">
             <button onClick={includeAll} className="rounded px-1.5 py-0.5 text-muted hover:text-fg">
               include all
