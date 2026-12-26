@@ -27,7 +27,6 @@ import { OsIcon } from "./os";
 import { osLabel } from "./os-data";
 import { countryLabel } from "./countries";
 import { languageLabel } from "./languages";
-import { ReferrerIcon } from "./referrers";
 import { Chart } from "./Chart";
 import { VisitsFlow } from "./VisitsFlow";
 import { PRESETS, type PresetId } from "./time";
@@ -49,15 +48,6 @@ const GROUPS: { id: AudienceGroup; label: string }[] = [
   { id: "referrer_path", label: "referrer path" },
   { id: "title", label: "page title" },
 ];
-
-const byDepth = (rows: CountRow[]) =>
-  [...rows].sort((a, b) => {
-    const na = Number(a.key);
-    const nb = Number(b.key);
-    if (Number.isNaN(na)) return 1;
-    if (Number.isNaN(nb)) return -1;
-    return na - nb;
-  });
 
 type Props = {
   from: number;
@@ -593,49 +583,16 @@ export function Audience({
           onSelectPage={(path) => toggleValue("path", path)}
           onSelectReferrer={(source) => toggleValue("referrer", source)}
         />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Panel
-            title="referrer"
-            rows={overview?.referrers ?? []}
-            total={overview?.panelTotals?.referrer ?? 0}
-            size={overview?.panelSizes?.referrer}
-            loadAll={loadPanel}
-            limit={16}
-            dim="referrer"
-            selected={filters.referrer?.values ?? []}
-            not={filters.referrer?.not ?? false}
-            onSelect={toggleValue}
-            icon={(k) => <ReferrerIcon domain={k} />}
-          />
-          <Panel
-            title="session depth"
-            rows={overview?.depth ?? []}
-            total={overview?.panelTotals?.depth ?? 0}
-            size={overview?.panelSizes?.depth}
-            loadAll={loadPanel}
-            sortRows={byDepth}
-            limit={12}
-            dim="depth"
-            selected={filters.depth?.values ?? []}
-            not={filters.depth?.not ?? false}
-            onSelect={toggleValue}
-            label={(k) =>
-              k === "unknown" ? "unknown" : Number(k) === 1 ? "1 page" : `${k} pages`
-            }
-          />
-          <div className="md:col-span-2">
-            <Pages
-              rows={overview?.paths ?? []}
-              total={overview?.panelTotals?.path ?? 0}
-              size={overview?.panelSizes?.path}
-              loadAll={loadPanel}
-              dim="path"
-              selected={filters.path?.values ?? []}
-              not={filters.path?.not ?? false}
-              onSelect={toggleValue}
-            />
-          </div>
-        </div>
+        <Pages
+          rows={overview?.paths ?? []}
+          total={overview?.panelTotals?.path ?? 0}
+          size={overview?.panelSizes?.path}
+          loadAll={loadPanel}
+          dim="path"
+          selected={filters.path?.values ?? []}
+          not={filters.path?.not ?? false}
+          onSelect={toggleValue}
+        />
       </div>
         </>
       )}
