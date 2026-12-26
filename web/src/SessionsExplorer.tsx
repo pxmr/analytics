@@ -89,16 +89,16 @@ export function SessionsExplorer({
   const end = total ? Math.min(offset + sessions.length, total) : 0;
 
   return (
-    <section className="col-span-full flex h-[352px] flex-col rounded border border-line bg-panel">
+    <section className="col-span-full h-[352px] overflow-auto rounded border border-line bg-panel">
       <div className="border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
           sessions
           <span className="text-muted"> · {fmt(total)}</span>
         </h2>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div>
         <table className="w-full min-w-[1240px] border-collapse text-left font-mono text-[12px]">
-          <thead className="sticky top-0 z-10 bg-panel">
+          <thead className="bg-panel">
             <tr className="border-b border-line text-[12px] text-muted">
               <th className="px-3 py-1.5 font-normal">last seen</th>
               <th className="px-2 py-1.5 text-right font-normal">visits</th>
