@@ -21,12 +21,32 @@ const LIMIT = 100;
 const GRID_COLS =
   "grid-cols-[minmax(92px,1.05fr)_76px_76px_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(90px,1fr)_minmax(92px,1fr)_minmax(96px,1.05fr)_minmax(120px,1.35fr)]";
 
-function formatTs(ms: number) {
+function formatFullTs(ms: number) {
   return new Date(ms).toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short",
+  });
+}
+
+function formatSeen(ms: number) {
+  const diff = Date.now() - ms;
+  if (diff >= 0 && diff < 60_000) return "just now";
+  if (diff >= 0 && diff < 3_600_000) return `${Math.floor(diff / 60_000)} min ago`;
+  if (diff >= 0 && diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} h ago`;
+  if (diff >= 0 && diff < 7 * 86_400_000) {
+    const days = Math.floor(diff / 86_400_000);
+    return `${days} ${days === 1 ? "day" : "days"} ago`;
+  }
+  const date = new Date(ms);
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
   });
 }
 
@@ -110,7 +130,12 @@ export function SessionsExplorer({
             key={session.session}
             className={`grid ${GRID_COLS} items-center gap-x-2 border-b border-line/50 px-3 py-1.5 font-mono text-[12px] text-fg/80 last:border-0 hover:bg-panel-2`}
           >
-            <span className="whitespace-nowrap text-muted">{formatTs(session.last_ts)}</span>
+            <span
+              className="whitespace-nowrap text-muted"
+              title={formatFullTs(session.last_ts)}
+            >
+              {formatSeen(session.last_ts)}
+            </span>
             <span className="text-right whitespace-nowrap">
               {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
             </span>
