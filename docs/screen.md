@@ -64,9 +64,9 @@ import is a snapshot for iterating on the view, not a second tracker.
 - Panels: device, browser, OS, country, screen, language, and pages with their
   titles.
 - The **sessions** explorer lists one row per `session_id` with last seen,
-  visits, pages, entry source, landing, device/browser/OS, and country. It is
-  paginated and filterable; clicking a session opens its full ID (with copy),
-  session attributes, and visits with ordered page steps.
+  visits, and pages. It is paginated and filterable; clicking a session opens
+  its full ID (with copy), session attributes, visit sources, and visits with
+  ordered page steps.
 - Panels show their top values; **show all** expands a panel into a scrollable
   list of every value. Pages also has a path/title filter.
 - Session depth is counted once per session over the snapshot, so it stays

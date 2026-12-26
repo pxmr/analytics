@@ -128,23 +128,19 @@ export function SessionsExplorer({
         />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1080px] border-collapse text-left font-mono text-[11px]">
+        <table className="w-full min-w-[620px] border-collapse text-left font-mono text-[11px]">
           <thead>
             <tr className="border-b border-line text-[10px] tracking-widest text-faint uppercase">
               <th className="px-3 py-1.5 font-normal">session</th>
               <th className="px-2 py-1.5 font-normal">last seen</th>
               <th className="px-2 py-1.5 text-right font-normal">visits</th>
               <th className="px-2 py-1.5 text-right font-normal">pages</th>
-              <th className="px-2 py-1.5 font-normal">source</th>
-              <th className="px-2 py-1.5 font-normal">landing</th>
-              <th className="px-2 py-1.5 font-normal">client</th>
-              <th className="px-2 py-1.5 font-normal">country</th>
             </tr>
           </thead>
           <tbody>
             {sessions.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-3 py-8 text-center text-faint">
+                <td colSpan={4} className="px-3 py-8 text-center text-faint">
                   {loading ? "loading sessions…" : "no sessions"}
                 </td>
               </tr>
@@ -182,28 +178,10 @@ export function SessionsExplorer({
                     <td className="px-2 py-1.5 text-right text-fg/80">
                       {fmt(session.pageviews)}
                     </td>
-                    <td className="px-2 py-1.5 text-fg/80">{session.entry_source}</td>
-                    <td
-                      className="max-w-[180px] truncate px-2 py-1.5 text-fg/80"
-                      title={session.landing}
-                    >
-                      {session.landing || "(unknown)"}
-                    </td>
-                    <td
-                      className="max-w-[190px] truncate px-2 py-1.5 text-faint"
-                      title={`${session.device ?? "unknown"} · ${session.browser ?? "unknown"} · ${session.os ?? "unknown"}`}
-                    >
-                      {session.device ? deviceLabel(session.device) : "unknown"} ·{" "}
-                      {session.browser ? browserLabel(session.browser) : "unknown"} ·{" "}
-                      {session.os ? osLabel(session.os) : "unknown"}
-                    </td>
-                    <td className="px-2 py-1.5 text-faint">
-                      {session.country ? countryLabel(session.country) : "unknown"}
-                    </td>
                   </tr>
                   {open && (
                     <tr className="border-b border-line/50">
-                      <td colSpan={8} className="bg-ink/40 px-3 py-2">
+                      <td colSpan={4} className="bg-ink/40 px-3 py-2">
                         <SessionDetailView
                           session={session.session}
                           detail={detailLoading ? null : detail}
@@ -297,6 +275,9 @@ function SessionDetailView({
         {attrs && (
           <span className="text-faint">
             {[
+              attrs.device ? deviceLabel(attrs.device) : "unknown device",
+              attrs.browser ? browserLabel(attrs.browser) : "unknown browser",
+              attrs.os ? osLabel(attrs.os) : "unknown os",
               attrs.screen ? screenLabel(attrs.screen) : "unknown screen",
               attrs.language ? languageLabel(attrs.language) : "unknown language",
               attrs.country ? countryLabel(attrs.country) : "unknown country",
