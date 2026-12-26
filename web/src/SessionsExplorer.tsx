@@ -117,9 +117,9 @@ export function SessionsExplorer({
     const current = filters[dim];
     const active = current?.values.includes(value) ?? false;
     const dimmed = !!current?.values.length && !active && !current?.not;
-    return `min-w-0 w-full overflow-hidden py-1.5 text-left hover:bg-panel-2 hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
-      active ? "text-accent" : ""
-    } ${dimmed ? "opacity-40" : ""}`;
+    return `min-w-0 w-full overflow-hidden py-1.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+      dimmed ? "opacity-40" : ""
+    }`;
   };
 
   return (
