@@ -264,13 +264,10 @@ export function VisitsFlow({
   return (
     <div className="mb-4 space-y-4">
       <section className="rounded border border-line bg-panel">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-3 py-2">
+        <div className="border-b border-line px-3 py-2">
           <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
             visit flow
           </h2>
-          <span className="font-mono text-[11px] text-faint">
-            {fmt(data.visits)} visits · {fmt(data.pathCount)} paths · click a page to filter
-          </span>
         </div>
         <div className="overflow-x-auto px-2 pt-2 pb-2">
           <svg
