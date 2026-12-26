@@ -12,13 +12,18 @@ const FLOW_HEIGHT = 330;
 const NODE_GAP = 7;
 const MIN_NODE_H = 18;
 
-type FlowNode = {
-  id: string;
+type ColumnEntry = { count: number; exits: number; continues: number };
+
+type ColumnNode = {
   key: string;
   label: string;
   count: number;
   exits: number;
   continues: number;
+};
+
+type FlowNode = ColumnNode & {
+  id: string;
   other: boolean;
   column: number;
   x: number;
@@ -41,6 +46,11 @@ type Flow = {
   width: number;
   height: number;
   continues: number;
+};
+
+type AllColumns = {
+  headers: string[];
+  columns: ColumnNode[][];
 };
 
 /** Give every visible node a fair share of the column height, with a floor
@@ -75,13 +85,16 @@ function layoutHeights(
   return heights;
 }
 
-function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
+function flowedHeaders() {
+  return ["entry source", ...Array.from({ length: FLOW_STEPS }, (_, i) => `page ${i + 1}`)];
+}
+
+function collectColumns(data: AudienceVisits) {
   const columns = FLOW_STEPS + 1;
-  const topNodes = showAll ? Infinity : TOP_NODES;
-  const nodeGap = showAll ? 2 : NODE_GAP;
-  const minNodeH = showAll ? 14 : MIN_NODE_H;
-  const counts: Map<string, { count: number; exits: number; continues: number }>[] =
-    Array.from({ length: columns }, () => new Map());
+  const counts: Map<string, ColumnEntry>[] = Array.from(
+    { length: columns },
+    () => new Map(),
+  );
   for (const source of data.sources) {
     counts[0].set(source.key, { count: source.count, exits: 0, continues: 0 });
   }
@@ -98,19 +111,25 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
       counts[i + 1].set(key, entry);
     }
   }
+  return counts;
+}
 
+function buildFlow(data: AudienceVisits): Flow {
+  const counts = collectColumns(data);
   const visible: Set<string>[] = counts.map((column) => {
     const sorted = [...column.entries()].sort(
       (a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]),
     );
-    return new Set(sorted.slice(0, topNodes).map(([key]) => key));
+    return new Set(sorted.slice(0, TOP_NODES).map(([key]) => key));
   });
   const visibleKey = (column: number, key: string) =>
     visible[column].has(key) ? key : OTHER;
 
-  const aggregate: Map<string, { count: number; exits: number; continues: number }>[] =
-    Array.from({ length: columns }, () => new Map());
-  for (let column = 0; column < columns; column++) {
+  const aggregate: Map<string, ColumnEntry>[] = Array.from(
+    { length: counts.length },
+    () => new Map(),
+  );
+  for (let column = 0; column < counts.length; column++) {
     for (const [key, value] of counts[column]) {
       const k = visibleKey(column, key);
       const entry = aggregate[column].get(k) ?? { count: 0, exits: 0, continues: 0 };
@@ -129,7 +148,13 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
     count: number;
   };
   const linkMap = new Map<string, RawLink>();
-  const addLink = (fromCol: number, fromKey: string, toCol: number, toKey: string, count: number) => {
+  const addLink = (
+    fromCol: number,
+    fromKey: string,
+    toCol: number,
+    toKey: string,
+    count: number,
+  ) => {
     const fk = visibleKey(fromCol, fromKey);
     const tk = visibleKey(toCol, toKey);
     const id = `${fromCol}:${fk}\u0001${toCol}:${tk}`;
@@ -145,26 +170,25 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
     }
   }
 
-  const width = columns * NODE_W + (columns - 1) * COL_GAP;
+  const width = counts.length * NODE_W + (counts.length - 1) * COL_GAP;
   const nodes: FlowNode[] = [];
   const positions = new Map<string, FlowNode>();
 
-  for (let column = 0; column < columns; column++) {
+  for (let column = 0; column < counts.length; column++) {
     const keys = [...aggregate[column].keys()].sort((a, b) => {
       if (a === OTHER) return 1;
       if (b === OTHER) return -1;
       return (
         (aggregate[column].get(b)?.count ?? 0) -
-          (aggregate[column].get(a)?.count ?? 0) ||
-        a.localeCompare(b)
+          (aggregate[column].get(a)?.count ?? 0) || a.localeCompare(b)
       );
     });
     const values = keys.map((key) => aggregate[column].get(key)!);
     const heights = layoutHeights(
       values.map((v) => v.count),
       FLOW_HEIGHT,
-      nodeGap,
-      minNodeH,
+      NODE_GAP,
+      MIN_NODE_H,
     );
     let y = HEADER;
     keys.forEach((key, i) => {
@@ -191,7 +215,7 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
       };
       nodes.push(node);
       positions.set(id, node);
-      y += heights[i] + nodeGap;
+      y += heights[i] + NODE_GAP;
     });
   }
 
@@ -253,12 +277,27 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
     };
   });
 
-  const headers = ["entry source", ...Array.from({ length: FLOW_STEPS }, (_, i) => `page ${i + 1}`)];
   const continues = data.paths
     .filter((p) => p.paths.length > FLOW_STEPS)
     .reduce((sum, p) => sum + p.count, 0);
   const height = Math.max(HEADER + FLOW_HEIGHT, ...nodes.map((n) => n.y + n.h)) + 8;
-  return { nodes, links, headers, width, height, continues };
+  return { nodes, links, headers: flowedHeaders(), width, height, continues };
+}
+
+function buildAllColumns(data: AudienceVisits): AllColumns {
+  const counts = collectColumns(data);
+  const columns = counts.map((column) =>
+    [...column.entries()]
+      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+      .map(([key, value]) => ({
+        key,
+        label: key || "(unknown)",
+        count: value.count,
+        exits: value.exits,
+        continues: value.continues,
+      })),
+  );
+  return { headers: flowedHeaders(), columns };
 }
 
 export function VisitsFlow({
@@ -271,8 +310,21 @@ export function VisitsFlow({
   onSelectReferrer: (source: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const flow = useMemo(() => (data ? buildFlow(data, showAll) : null), [data, showAll]);
-  if (!data || !flow) return null;
+  const [query, setQuery] = useState("");
+  const flow = useMemo(() => (data ? buildFlow(data) : null), [data]);
+  const all = useMemo(() => (data ? buildAllColumns(data) : null), [data]);
+  if (!data || !flow || !all) return null;
+
+  const continues = data.paths
+    .filter((p) => p.paths.length > FLOW_STEPS)
+    .reduce((sum, p) => sum + p.count, 0);
+  const q = query.trim().toLowerCase();
+  const matches = (node: ColumnNode) =>
+    !q || node.key.toLowerCase().includes(q) || node.label.toLowerCase().includes(q);
+
+  const selectNode = (column: number, key: string) =>
+    column === 0 ? onSelectReferrer(key) : onSelectPage(key);
+
   return (
     <div className="mb-4 space-y-4">
       <section className="rounded border border-line bg-panel">
@@ -287,100 +339,176 @@ export function VisitsFlow({
             {showAll ? "collapse" : "show all"}
           </button>
         </div>
-        <div
-          className={`px-2 pt-2 pb-2 ${
-            showAll ? "max-h-[620px] overflow-auto" : "overflow-x-auto"
-          }`}
-        >
-          <svg
-            viewBox={`0 0 ${flow.width} ${flow.height}`}
-            className="h-auto w-full"
-            style={{ minWidth: 900 }}
-            role="img"
-            aria-label="Visit flow from entry source through pages"
-          >
-            {flow.headers.map((header, i) => (
-              <text
-                key={header}
-                x={i * (NODE_W + COL_GAP) + 2}
-                y={14}
-                fill="#5c5c66"
-                fontSize="10"
-                fontFamily="Geist Mono Variable, ui-monospace, monospace"
-                letterSpacing="1.2"
+
+        {showAll ? (
+          <div className="px-3 py-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="filter pages"
+              className="mb-2 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
+            />
+            <div className="overflow-x-auto">
+              <div className="flex min-w-max gap-4">
+                {all.headers.map((header, ci) => {
+                  const nodes = all.columns[ci].filter(matches);
+                  const total = all.columns[ci].reduce((sum, n) => sum + n.count, 0);
+                  return (
+                    <div key={header} className="w-[180px] shrink-0">
+                      <div className="mb-1 flex items-baseline justify-between font-mono text-[10px] tracking-widest text-faint uppercase">
+                        <span>{header}</span>
+                        <span>{fmt(total)}</span>
+                      </div>
+                      <div className="max-h-[420px] overflow-y-auto rounded border border-line bg-ink/40">
+                        {nodes.length === 0 && (
+                          <p className="py-4 text-center font-mono text-[11px] text-faint">
+                            no pages
+                          </p>
+                        )}
+                        {nodes.map((node) => (
+                          <button
+                            key={node.key}
+                            type="button"
+                            onClick={() => selectNode(ci, node.key)}
+                            title={`${node.key} · ${fmt(node.count)} visits${
+                              node.exits ? ` · ${fmt(node.exits)} exits` : ""
+                            }${
+                              node.continues ? ` · ${fmt(node.continues)} continue` : ""
+                            }${ci === 0 ? " · filter referrer" : " · filter page"}`}
+                            className="flex w-full items-center gap-1.5 border-b border-line/50 px-2 py-[5px] text-left font-mono text-[11px] last:border-0 hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                          >
+                            {ci === 0 && (
+                              <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                <ReferrerIcon domain={node.key} size={13} />
+                              </span>
+                            )}
+                            <span className="min-w-0 flex-1 truncate text-fg/90">
+                              {node.label}
+                            </span>
+                            <span className="shrink-0 text-faint">{fmt(node.count)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="mt-2 font-mono text-[11px] text-faint">
+              all pages per step · links hidden when showing all
+              {continues ? ` · ${fmt(continues)} visits continue beyond page ${FLOW_STEPS}` : ""}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto px-2 pt-2 pb-2">
+              <div
+                className="relative"
+                style={{ width: flow.width, height: flow.height }}
               >
-                {header.toUpperCase()}
-              </text>
-            ))}
-            {flow.links.map((link) => (
-              <path
-                key={link.id}
-                d={link.d}
-                fill="none"
-                stroke={link.color}
-                strokeOpacity={showAll ? 0.1 : 0.22}
-                strokeWidth={link.width}
-              />
-            ))}
-            {flow.nodes.map((node) => (
-              <g
-                key={node.id}
-                style={{ cursor: !node.other ? "pointer" : "default" }}
-                onClick={
-                  node.other
-                    ? undefined
-                    : () =>
+                <svg
+                  className="pointer-events-none absolute inset-0"
+                  width={flow.width}
+                  height={flow.height}
+                  viewBox={`0 0 ${flow.width} ${flow.height}`}
+                  aria-hidden="true"
+                >
+                  {flow.links.map((link) => (
+                    <path
+                      key={link.id}
+                      d={link.d}
+                      fill="none"
+                      stroke={link.color}
+                      strokeOpacity={0.22}
+                      strokeWidth={link.width}
+                    />
+                  ))}
+                </svg>
+                {flow.headers.map((header, i) => (
+                  <div
+                    key={header}
+                    className="absolute top-0 font-mono text-[10px] tracking-widest text-faint uppercase"
+                    style={{ left: i * (NODE_W + COL_GAP) + 2 }}
+                  >
+                    {header}
+                  </div>
+                ))}
+                {flow.nodes.map((node) => {
+                  const style = {
+                    left: node.x,
+                    top: node.y,
+                    width: NODE_W,
+                    height: node.h,
+                  };
+                  const inner = (
+                    <>
+                      <span
+                        className="absolute inset-y-0 left-0 w-[2px]"
+                        style={{ background: node.color }}
+                      />
+                      {node.column === 0 && !node.other && (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                          <ReferrerIcon domain={node.key} size={13} />
+                        </span>
+                      )}
+                      <span
+                        className={`min-w-0 flex-1 truncate ${
+                          node.other ? "text-faint" : "text-fg/90"
+                        }`}
+                      >
+                        {node.label}
+                      </span>
+                      <span className="shrink-0 text-faint">{fmt(node.count)}</span>
+                    </>
+                  );
+                  const className =
+                    "flex items-center gap-1 overflow-hidden rounded-[2px] border border-line-2 bg-panel-2 px-2 text-left font-mono text-[11px] leading-none";
+                  const detail = `${node.label} · ${fmt(node.count)} visits${
+                    node.exits ? ` · ${fmt(node.exits)} exits` : ""
+                  }${node.continues ? ` · ${fmt(node.continues)} continue` : ""}${
+                    node.other
+                      ? ""
+                      : node.column === 0
+                        ? " · filter referrer"
+                        : " · filter page"
+                  }`;
+                  return node.other ? (
+                    <div
+                      key={node.id}
+                      className={`${className} absolute`}
+                      style={style}
+                      title={detail}
+                    >
+                      {inner}
+                    </div>
+                  ) : (
+                    <button
+                      key={node.id}
+                      type="button"
+                      className={`${className} absolute hover:bg-line focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent`}
+                      style={style}
+                      title={detail}
+                      onClick={() =>
                         node.column === 0
                           ? onSelectReferrer(node.key)
                           : onSelectPage(node.key)
-                }
-              >
-                <title>
-                  {node.label} · {fmt(node.count)} visits
-                  {node.exits ? ` · ${fmt(node.exits)} exits` : ""}
-                  {node.continues ? ` · ${fmt(node.continues)} continue` : ""}
-                  {node.column === 0 && !node.other ? " · filter referrer" : ""}
-                </title>
-                <rect
-                  x={node.x}
-                  y={node.y}
-                  width={NODE_W}
-                  height={node.h}
-                  rx={2}
-                  fill="#16161a"
-                  stroke="#2e2e34"
-                />
-                <rect x={node.x} y={node.y} width={2} height={node.h} fill={node.color} />
-                <foreignObject
-                  x={node.x + 7}
-                  y={node.y}
-                  width={NODE_W - 13}
-                  height={node.h}
-                >
-                  <div className="flex h-full items-center gap-1 overflow-hidden font-mono text-[11px]">
-                    {node.column === 0 && !node.other && (
-                      <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                        <ReferrerIcon domain={node.key} size={13} />
-                      </span>
-                    )}
-                    <span
-                      className={`min-w-0 flex-1 truncate ${node.other ? "text-faint" : "text-fg/90"}`}
+                      }
                     >
-                      {node.label}
-                    </span>
-                    <span className="shrink-0 text-faint">{fmt(node.count)}</span>
-                  </div>
-                </foreignObject>
-              </g>
-            ))}
-          </svg>
-        </div>
-        <div className="border-t border-line px-3 py-1.5 font-mono text-[11px] text-faint">
-          {showAll ? "all pages per step" : `top ${TOP_NODES} pages per step + other`}
-          {flow.continues
-            ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
-            : ""}
-        </div>
+                      {inner}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="border-t border-line px-3 py-1.5 font-mono text-[11px] text-faint">
+              top {TOP_NODES} pages per step + other
+              {flow.continues
+                ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
+                : ""}
+            </div>
+          </>
+        )}
       </section>
       <TopPaths paths={data.paths} pathCount={data.pathCount} onSelectPage={onSelectPage} />
     </div>
