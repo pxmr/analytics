@@ -102,13 +102,13 @@ export function SessionsExplorer({
               <th className="px-3 py-1.5 font-normal">last seen</th>
               <th className="px-2 py-1.5 text-right font-normal">visits</th>
               <th className="px-2 py-1.5 text-right font-normal">pages</th>
-              <th className="px-2 py-1.5 font-normal">latest source</th>
               <th className="px-2 py-1.5 font-normal">device</th>
               <th className="px-2 py-1.5 font-normal">browser</th>
               <th className="px-2 py-1.5 font-normal">os</th>
               <th className="px-2 py-1.5 font-normal">country</th>
               <th className="px-2 py-1.5 font-normal">screen</th>
               <th className="px-2 py-1.5 font-normal">language</th>
+              <th className="px-2 py-1.5 font-normal">latest referrer</th>
             </tr>
           </thead>
           <tbody>
@@ -129,12 +129,6 @@ export function SessionsExplorer({
                 </td>
                 <td className="px-2 py-1.5 text-right">{fmt(session.visits)}</td>
                 <td className="px-2 py-1.5 text-right">{fmt(session.pageviews)}</td>
-                <td
-                  className="max-w-[220px] truncate px-2 py-1.5 whitespace-nowrap"
-                  title={session.latest_source}
-                >
-                  {session.latest_source}
-                </td>
                 <td className="px-2 py-1.5">
                   <Meta
                     icon={<DeviceIcon device={session.device ?? "unknown"} size={14} />}
@@ -170,6 +164,12 @@ export function SessionsExplorer({
                     icon={<Languages size={14} strokeWidth={1.75} aria-hidden="true" />}
                     label={languageLabel(session.language)}
                   />
+                </td>
+                <td
+                  className="max-w-[220px] truncate px-2 py-1.5 whitespace-nowrap"
+                  title={session.latest_source}
+                >
+                  {session.latest_source}
                 </td>
               </tr>
             ))}
