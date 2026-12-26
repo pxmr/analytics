@@ -19,7 +19,16 @@ import { ReferrerIcon } from "./referrers";
 const LIMIT = 100;
 
 const GRID_COLS =
-  "grid-cols-[76px_76px_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(90px,1fr)_minmax(92px,1fr)_minmax(96px,1.05fr)_minmax(120px,1.35fr)]";
+  "grid-cols-[minmax(92px,1.05fr)_76px_76px_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(90px,1fr)_minmax(92px,1fr)_minmax(96px,1.05fr)_minmax(120px,1.35fr)]";
+
+function formatTs(ms: number) {
+  return new Date(ms).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 function Meta({
   icon,
@@ -90,19 +99,6 @@ export function SessionsExplorer({
           <span className="text-muted"> · {fmt(total)}</span>
         </h2>
       </div>
-      <div
-        className={`grid shrink-0 ${GRID_COLS} items-center gap-x-2 px-[13px] pb-1 font-mono text-[12px] text-muted`}
-      >
-        <span className="text-right">visits</span>
-        <span className="text-right">pages</span>
-        <span>browser</span>
-        <span>os</span>
-        <span>device</span>
-        <span>screen</span>
-        <span>country</span>
-        <span>language</span>
-        <span>latest referrer</span>
-      </div>
       <div className="min-h-0 flex-1 overflow-y-auto rounded border border-line bg-panel">
         {sessions.length === 0 && (
           <p className="py-8 text-center font-mono text-[12px] text-muted">
@@ -114,6 +110,7 @@ export function SessionsExplorer({
             key={session.session}
             className={`grid ${GRID_COLS} items-center gap-x-2 border-b border-line/50 px-3 py-1.5 font-mono text-[12px] text-fg/80 last:border-0 hover:bg-panel-2`}
           >
+            <span className="whitespace-nowrap text-muted">{formatTs(session.last_ts)}</span>
             <span className="text-right whitespace-nowrap">
               {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
             </span>
