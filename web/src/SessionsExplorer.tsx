@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useState } from "react";
-import { Check, ChevronRight, Copy } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Copy } from "lucide-react";
 import {
   api,
   fmt,
@@ -113,113 +113,103 @@ export function SessionsExplorer({
   const end = total ? Math.min(offset + sessions.length, total) : 0;
 
   return (
-    <section className="mt-4 rounded border border-line bg-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+    <section className="rounded border border-line bg-panel">
+      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
           sessions
           <span className="text-faint"> · {fmt(total)}</span>
         </h2>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="filter sessions"
-          className="w-56 rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
-        />
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[620px] border-collapse text-left font-mono text-[11px]">
-          <thead>
-            <tr className="border-b border-line text-[10px] tracking-widest text-faint uppercase">
-              <th className="px-3 py-1.5 font-normal">session</th>
-              <th className="px-2 py-1.5 font-normal">last seen</th>
-              <th className="px-2 py-1.5 text-right font-normal">visits</th>
-              <th className="px-2 py-1.5 text-right font-normal">pages</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sessions.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-faint">
-                  {loading ? "loading sessions…" : "no sessions"}
-                </td>
-              </tr>
-            )}
-            {sessions.map((session) => {
-              const open = expanded === session.session;
-              return (
-                <Fragment key={session.session}>
-                  <tr
-                    className="cursor-pointer border-b border-line/50 hover:bg-panel-2"
-                    onClick={() => toggle(session.session)}
-                  >
-                    <td className="px-3 py-1.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggle(session.session);
-                        }}
-                        className="flex items-center gap-1 text-fg/90 hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                      >
-                        <ChevronRight
-                          size={12}
-                          strokeWidth={1.75}
-                          className={`shrink-0 text-faint transition-transform ${open ? "rotate-90" : ""}`}
-                          aria-hidden="true"
-                        />
-                        {session.session}
-                      </button>
-                    </td>
-                    <td className="px-2 py-1.5 whitespace-nowrap text-faint">
-                      {formatTs(session.last_ts)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right text-fg/80">{fmt(session.visits)}</td>
-                    <td className="px-2 py-1.5 text-right text-fg/80">
-                      {fmt(session.pageviews)}
-                    </td>
-                  </tr>
-                  {open && (
-                    <tr className="border-b border-line/50">
-                      <td colSpan={4} className="bg-ink/40 px-3 py-2">
-                        <SessionDetailView
-                          session={session.session}
-                          detail={detailLoading ? null : detail}
-                          loading={detailLoading}
-                        />
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex items-center justify-between border-t border-line px-3 py-1.5 font-mono text-[11px] text-faint">
-        <span>
-          {total ? `${fmt(start)}–${fmt(end)} of ${fmt(total)}` : "0 sessions"}
-          {loading ? " · loading" : ""}
-        </span>
-        <div className="flex items-center gap-1">
+        {expanded && (
           <button
             type="button"
-            disabled={offset === 0}
-            onClick={() => setOffset((v) => Math.max(0, v - LIMIT))}
-            className="rounded px-1.5 py-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-faint"
+            onClick={() => setExpanded(null)}
+            className="flex items-center gap-1 rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
           >
-            prev
+            <ChevronLeft size={12} strokeWidth={1.75} aria-hidden="true" />
+            back
           </button>
-          <button
-            type="button"
-            disabled={offset + LIMIT >= total}
-            onClick={() => setOffset((v) => v + LIMIT)}
-            className="rounded px-1.5 py-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-faint"
-          >
-            next
-          </button>
+        )}
+      </div>
+      {expanded ? (
+        <div className="h-[285px] overflow-y-auto px-3 py-2">
+          <SessionDetailView
+            session={expanded}
+            detail={detailLoading ? null : detail}
+            loading={detailLoading}
+          />
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="px-3 pt-2 pb-1">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="filter sessions"
+              className="w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[11px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
+            />
+          </div>
+          <div className="px-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_88px_30px_30px] items-center gap-x-2 border-b border-line pb-1 font-mono text-[10px] tracking-widest text-faint uppercase">
+              <span>session</span>
+              <span className="text-right">last seen</span>
+              <span className="text-right">visits</span>
+              <span className="text-right">pages</span>
+            </div>
+            <div className="h-[200px] overflow-y-auto">
+              {sessions.length === 0 && (
+                <p className="py-6 text-center font-mono text-[12px] text-faint">
+                  {loading ? "loading sessions…" : "no sessions"}
+                </p>
+              )}
+              {sessions.map((session) => (
+                <button
+                  key={session.session}
+                  type="button"
+                  onClick={() => toggle(session.session)}
+                  title={`${session.session} · last seen ${formatTs(session.last_ts)}`}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_88px_30px_30px] items-center gap-x-2 border-b border-line/50 py-[5px] text-left font-mono text-[11px] last:border-0 hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                >
+                  <span className="min-w-0 truncate text-fg/90">{session.session}</span>
+                  <span className="text-right text-[10px] whitespace-nowrap text-faint">
+                    {formatTs(session.last_ts)}
+                  </span>
+                  <span className="text-right text-fg/80">{fmt(session.visits)}</span>
+                  <span className="text-right text-fg/80">{fmt(session.pageviews)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center justify-between border-t border-line px-3 py-1.5 font-mono text-[10px] text-faint">
+            <span>
+              {total ? `${fmt(start)}–${fmt(end)} of ${fmt(total)}` : "0 sessions"}
+              {loading ? " · loading" : ""}
+            </span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                title="previous page"
+                aria-label="previous page"
+                disabled={offset === 0}
+                onClick={() => setOffset((v) => Math.max(0, v - LIMIT))}
+                className="rounded p-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-faint"
+              >
+                <ChevronLeft size={13} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="next page"
+                aria-label="next page"
+                disabled={offset + LIMIT >= total}
+                onClick={() => setOffset((v) => v + LIMIT)}
+                className="rounded p-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-faint"
+              >
+                <ChevronRight size={13} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -289,7 +279,7 @@ function SessionDetailView({
           </span>
         )}
       </div>
-      <div className="mt-2 max-h-[360px] space-y-2 overflow-y-auto">
+      <div className="mt-2 space-y-2">
         {detail.visits.length === 0 && (
           <p className="font-mono text-[11px] text-faint">no visits in this view</p>
         )}

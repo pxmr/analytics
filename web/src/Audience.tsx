@@ -569,8 +569,8 @@ export function Audience({
             onSelect={toggleValue}
             label={languageLabel}
           />
+          <SessionsExplorer from={from} to={to} filters={filters} op={op} />
         </div>
-        <SessionsExplorer from={from} to={to} filters={filters} op={op} />
       </div>
 
       <div className="mt-6">
