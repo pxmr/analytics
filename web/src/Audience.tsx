@@ -356,7 +356,7 @@ export function Audience({
               group === g.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
             }`}
           >
-            <g.icon size={12} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+            <g.icon size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             {g.label}
           </button>
         ))}

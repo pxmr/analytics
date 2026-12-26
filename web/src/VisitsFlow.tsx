@@ -387,7 +387,7 @@ export function VisitsFlow({
                 <>
                   {node.column === 0 && !node.other && (
                     <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                      <ReferrerIcon domain={node.key} size={13} />
+                      <ReferrerIcon domain={node.key} size={14} />
                     </span>
                   )}
                   <span
@@ -503,7 +503,7 @@ function TopJourneys({
                     <span key={`${page}:${j}`} className="flex items-center gap-1">
                       {j > 0 && (
                         <ChevronRight
-                          size={12}
+                          size={14}
                           strokeWidth={1.75}
                           className="shrink-0 text-faint"
                           aria-hidden="true"
