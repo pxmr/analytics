@@ -107,10 +107,6 @@ export function Audience({
   const [group, setGroup] = useState<AudienceGroup>("service");
   const [stacked, setStacked] = useState(false);
   const [hiddenMeasures, setHiddenMeasures] = useState<Set<string>>(new Set());
-  const [expanded, setExpanded] = useState(false);
-  const [overflowing, setOverflowing] = useState(false);
-  const legendRef = useRef<HTMLDivElement>(null);
-
   const filtersKey = JSON.stringify(filters);
   const loadPanel = useCallback(
     (dim: string, signal?: AbortSignal) =>
