@@ -753,7 +753,7 @@ function Panel({
   not?: boolean;
   onSelect?: (dim: string, value: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const { data } = useFullPanel(dim, loadAll, expanded);
   const order = (rs: CountRow[]) => (sortRows ? sortRows(rs) : rs);
 
