@@ -1,5 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  AppWindow,
+  Building2,
+  ChartLine,
+  Cpu,
+  ExternalLink,
+  FileText,
+  Globe,
+  Languages,
+  Layers,
+  Map,
+  MonitorSmartphone,
+  Ratio,
+  Route,
+  Search,
+  Type,
+  type LucideIcon,
+} from "lucide-react";
+import {
   api,
   colorOf,
   fmt,
@@ -32,22 +50,22 @@ import { SessionsExplorer } from "./SessionsExplorer";
 import { VisitsFlow } from "./VisitsFlow";
 import { PRESETS, type PresetId } from "./time";
 
-const GROUPS: { id: AudienceGroup; label: string }[] = [
-  { id: "service", label: "service" },
-  { id: "none", label: "views / sessions" },
-  { id: "country", label: "country" },
-  { id: "device", label: "device" },
-  { id: "browser", label: "browser" },
-  { id: "os", label: "os" },
-  { id: "language", label: "language" },
-  { id: "referrer", label: "referrer" },
-  { id: "path", label: "page" },
-  { id: "screen", label: "screen" },
-  { id: "query", label: "query string" },
-  { id: "city", label: "city" },
-  { id: "region", label: "region" },
-  { id: "referrer_path", label: "referrer path" },
-  { id: "title", label: "page title" },
+const GROUPS: { id: AudienceGroup; label: string; icon: LucideIcon }[] = [
+  { id: "service", label: "service", icon: Layers },
+  { id: "none", label: "views / sessions", icon: ChartLine },
+  { id: "country", label: "country", icon: Globe },
+  { id: "device", label: "device", icon: MonitorSmartphone },
+  { id: "browser", label: "browser", icon: AppWindow },
+  { id: "os", label: "os", icon: Cpu },
+  { id: "language", label: "language", icon: Languages },
+  { id: "referrer", label: "referrer", icon: ExternalLink },
+  { id: "path", label: "page", icon: FileText },
+  { id: "screen", label: "screen", icon: Ratio },
+  { id: "query", label: "query string", icon: Search },
+  { id: "city", label: "city", icon: Building2 },
+  { id: "region", label: "region", icon: Map },
+  { id: "referrer_path", label: "referrer path", icon: Route },
+  { id: "title", label: "page title", icon: Type },
 ];
 
 type Props = {
@@ -333,10 +351,11 @@ export function Audience({
           <button
             key={g.id}
             onClick={() => setGroup(g.id)}
-            className={`rounded px-2 py-0.5 font-mono text-[12px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[12px] whitespace-nowrap transition-colors ${
               group === g.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
             }`}
           >
+            <g.icon size={12} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             {g.label}
           </button>
         ))}
