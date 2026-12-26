@@ -8,11 +8,10 @@ import {
   type Filter,
   type IncludeOp,
 } from "./api";
-import { CountryIcon, DeviceIcon, ScreenIcon, deviceLabel, screenLabel } from "./brands";
+import { CountryIcon, DeviceIcon, deviceLabel } from "./brands";
 import { BrowserIcon } from "./browsers";
 import { browserLabel } from "./browser-data";
 import { countryLabel } from "./countries";
-import { languageLabel } from "./languages";
 import { OsIcon } from "./os";
 import { osLabel } from "./os-data";
 import { ReferrerIcon } from "./referrers";
@@ -20,7 +19,7 @@ import { ReferrerIcon } from "./referrers";
 const LIMIT = 100;
 
 const GRID_COLS =
-  "grid-cols-[minmax(92px,1.05fr)_76px_76px_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(90px,1fr)_minmax(92px,1fr)_minmax(96px,1.05fr)_minmax(120px,1.35fr)]";
+  "grid-cols-[76px_76px_minmax(110px,1.1fr)_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(130px,1.35fr)_minmax(96px,1fr)]";
 
 function formatFullTs(ms: number) {
   return new Date(ms).toLocaleString("en-GB", {
@@ -137,18 +136,23 @@ export function SessionsExplorer({
             key={session.session}
             className={`grid ${GRID_COLS} h-[30px] items-center gap-x-2 border-b border-line/50 px-3 font-mono text-[12px] text-fg/80 last:border-0`}
           >
-            <span
-              className="flex h-full items-center whitespace-nowrap text-muted"
-              title={formatFullTs(session.last_ts)}
-            >
-              {formatSeen(session.last_ts)}
-            </span>
             <span className="flex h-full items-center justify-end whitespace-nowrap">
               {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
             </span>
             <span className="flex h-full items-center justify-end whitespace-nowrap">
-              {fmt(session.pageviews)} {session.pageviews === 1 ? "page" : "pages"}
+              {fmt(session.pageviews)} {session.pageviews === 1 ? "view" : "views"}
             </span>
+            <button
+              type="button"
+              title={`filter country: ${countryLabel(session.country)}`}
+              onClick={() => onSelect("country", session.country ?? "??")}
+              className={propClass("country", session.country ?? "??")}
+            >
+              <Meta
+                icon={<CountryIcon code={session.country ?? "??"} size={14} />}
+                label={countryLabel(session.country)}
+              />
+            </button>
             <button
               type="button"
               title={`filter browser: ${browserLabel(session.browser)}`}
@@ -181,36 +185,6 @@ export function SessionsExplorer({
             </button>
             <button
               type="button"
-              title={`filter screen: ${screenLabel(session.screen)}`}
-              onClick={() => onSelect("screen", session.screen ?? "unknown")}
-              className={propClass("screen", session.screen ?? "unknown")}
-            >
-              <Meta
-                icon={<ScreenIcon value={session.screen ?? "unknown"} size={14} />}
-                label={screenLabel(session.screen)}
-              />
-            </button>
-            <button
-              type="button"
-              title={`filter country: ${countryLabel(session.country)}`}
-              onClick={() => onSelect("country", session.country ?? "??")}
-              className={propClass("country", session.country ?? "??")}
-            >
-              <Meta
-                icon={<CountryIcon code={session.country ?? "??"} size={14} />}
-                label={countryLabel(session.country)}
-              />
-            </button>
-            <button
-              type="button"
-              title={`filter language: ${languageLabel(session.language)}`}
-              onClick={() => onSelect("language", session.language ?? "unknown")}
-              className={`${propClass("language", session.language ?? "unknown")} whitespace-nowrap`}
-            >
-              {languageLabel(session.language)}
-            </button>
-            <button
-              type="button"
               title={`filter referrer: ${session.latest_source}`}
               onClick={() => onSelect("referrer", session.latest_source)}
               className={propClass("referrer", session.latest_source)}
@@ -220,6 +194,12 @@ export function SessionsExplorer({
                 label={session.latest_source}
               />
             </button>
+            <span
+              className="flex h-full items-center justify-end whitespace-nowrap text-muted"
+              title={formatFullTs(session.last_ts)}
+            >
+              {formatSeen(session.last_ts)}
+            </span>
           </div>
         ))}
       </div>
