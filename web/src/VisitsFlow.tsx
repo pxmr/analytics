@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Route, Workflow } from "lucide-react";
 import { colorOf, fmt, type AudienceVisits, type VisitPath } from "./api";
+import { CardHeader } from "./CardHeader";
 import { ReferrerIcon } from "./referrers";
 
 const FLOW_STEPS = 5;
@@ -328,14 +329,14 @@ export function VisitsFlow({
   return (
     <div className="mb-4 space-y-4">
       <div className="flex flex-col">
-        <div className="flex shrink-0 justify-end px-[13px] pb-1">
+        <CardHeader icon={Workflow} title="visit flow">
           <button
             onClick={() => setShowAll((v) => !v)}
             className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
           >
             {showAll ? "collapse" : "show all"}
           </button>
-        </div>
+        </CardHeader>
         <section className="rounded border border-line bg-panel">
         {showAll ? (
           <div className="px-3 py-2">
@@ -535,16 +536,16 @@ function TopJourneys({
   const canExpand = pathCount > compact.length;
   return (
     <div className="flex flex-col">
-      {canExpand && (
-        <div className="flex shrink-0 justify-end px-[13px] pb-1">
+      <CardHeader icon={Route} title="top journeys">
+        {canExpand && (
           <button
             onClick={() => setExpanded((v) => !v)}
             className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
-        </div>
-      )}
+        )}
+      </CardHeader>
       <section className="rounded border border-line bg-panel">
       <div className="px-3 py-2">
         {expanded && (

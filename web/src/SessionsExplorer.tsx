@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { CardHeader } from "./CardHeader";
 import {
   api,
   fmt,
@@ -123,7 +124,8 @@ export function SessionsExplorer({
   };
 
   return (
-    <div className="col-span-full flex h-[352px] flex-col">
+    <div className="col-span-full flex h-[376px] flex-col">
+      <CardHeader icon={Users} title="sessions" />
       <div className="min-h-0 flex-1 overflow-y-auto rounded border border-line bg-panel">
         {sessions.length === 0 && (
           <p className="py-8 text-center font-mono text-[12px] text-muted">

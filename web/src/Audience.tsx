@@ -45,6 +45,7 @@ import { OsIcon } from "./os";
 import { osLabel } from "./os-data";
 import { countryLabel } from "./countries";
 import { languageLabel } from "./languages";
+import { CardHeader } from "./CardHeader";
 import { Chart } from "./Chart";
 import { SessionsExplorer } from "./SessionsExplorer";
 import { VisitsFlow } from "./VisitsFlow";
@@ -372,6 +373,7 @@ export function Audience({
       </div>
 
       <div className="mt-2 flex flex-col">
+        <CardHeader icon={ChartLine} title="chart" />
         <section className="rounded border border-line bg-panel px-2 pt-2">
           <Chart
             data={chartData}
@@ -525,7 +527,8 @@ export function Audience({
             onSelect={toggleValue}
           />
           <Panel
-            title="device"
+            title="devices"
+            headingIcon={MonitorSmartphone}
             rows={overview?.device ?? []}
             total={overview?.panelTotals?.device ?? 0}
             size={overview?.panelSizes?.device}
@@ -538,7 +541,8 @@ export function Audience({
             icon={(k) => <DeviceIcon device={k} />}
           />
           <Panel
-            title="browser"
+            title="browsers"
+            headingIcon={AppWindow}
             rows={overview?.browser ?? []}
             total={overview?.panelTotals?.browser ?? 0}
             size={overview?.panelSizes?.browser}
@@ -551,7 +555,8 @@ export function Audience({
             icon={(k) => <BrowserIcon value={k} />}
           />
           <Panel
-            title="os"
+            title="operating systems"
+            headingIcon={Cpu}
             rows={overview?.os ?? []}
             total={overview?.panelTotals?.os ?? 0}
             size={overview?.panelSizes?.os}
@@ -564,7 +569,8 @@ export function Audience({
             icon={(k) => <OsIcon value={k} />}
           />
           <Panel
-            title="country"
+            title="countries"
+            headingIcon={Globe}
             rows={overview?.country ?? []}
             total={overview?.panelTotals?.country ?? 0}
             size={overview?.panelSizes?.country}
@@ -577,7 +583,8 @@ export function Audience({
             icon={(k) => <CountryIcon code={k} />}
           />
           <Panel
-            title="screen"
+            title="screens"
+            headingIcon={Ratio}
             rows={overview?.screen ?? []}
             total={overview?.panelTotals?.screen ?? 0}
             size={overview?.panelSizes?.screen}
@@ -590,7 +597,8 @@ export function Audience({
             icon={(k) => <ScreenIcon value={k} />}
           />
           <Panel
-            title="language"
+            title="languages"
+            headingIcon={Languages}
             rows={overview?.language ?? []}
             total={overview?.panelTotals?.language ?? 0}
             size={overview?.panelSizes?.language}
@@ -716,6 +724,7 @@ function useFullPanel(
 
 function Panel({
   title,
+  headingIcon,
   rows,
   total,
   size,
@@ -730,6 +739,7 @@ function Panel({
   onSelect,
 }: {
   title: string;
+  headingIcon: LucideIcon;
   rows: CountRow[];
   total: number;
   size?: number;
@@ -766,8 +776,8 @@ function Panel({
   }, [canExpand]);
   return (
     <div className="flex min-h-0 flex-col">
-      {canExpand && (
-        <div className="flex shrink-0 justify-end px-[13px] pb-1">
+      <CardHeader icon={headingIcon} title={title}>
+        {canExpand && (
           <button
             onClick={() => setExpanded((v) => !v)}
             title={`${title}${size != null ? ` · ${size} values` : ""}`}
@@ -775,8 +785,8 @@ function Panel({
           >
             {expanded ? "collapse" : "show all"}
           </button>
-        </div>
-      )}
+        )}
+      </CardHeader>
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className={`px-3 py-2 ${expanded ? "max-h-[420px] overflow-y-auto" : ""}`}>
           {shown.length === 0 && (
@@ -874,8 +884,8 @@ function Pages({
   }, [canExpand]);
   return (
     <div className="flex min-h-0 flex-col">
-      {canExpand && (
-        <div className="flex shrink-0 justify-end px-[13px] pb-1">
+      <CardHeader icon={FileText} title="pages">
+        {canExpand && (
           <button
             onClick={() => setExpanded((v) => !v)}
             title={`pages${size != null ? ` · ${size} values` : ""}`}
@@ -883,8 +893,8 @@ function Pages({
           >
             {expanded ? "collapse" : "show all"}
           </button>
-        </div>
-      )}
+        )}
+      </CardHeader>
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className="px-3 py-2">
           {expanded && (
