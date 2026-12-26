@@ -477,7 +477,10 @@ export function Audience({
 
       <div className="mt-6">
         <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
-          sessions
+          visitor
+          <span className="ml-2 font-sans tracking-normal normal-case text-faint/70">
+            fixed per session
+          </span>
         </h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Panel
@@ -565,7 +568,12 @@ export function Audience({
       </div>
 
       <div className="mt-6">
-        <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">views</h2>
+        <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
+          visits
+          <span className="ml-2 font-sans tracking-normal normal-case text-faint/70">
+            action-driven
+          </span>
+        </h2>
         <div className="grid gap-4 xl:grid-cols-3">
           <Panel
             title="referrer"

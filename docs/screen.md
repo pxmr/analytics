@@ -48,6 +48,9 @@ import is a snapshot for iterating on the view, not a second tracker.
 ## KPIs and panels
 
 - KPIs: pageviews, sessions, visits, pages per session, bounce.
+- Panels are grouped into **visitor** (device, browser, OS, country, screen,
+  session depth: fixed per session) and **visits** (referrer and pages:
+  action-driven).
 - Panels: device, browser, OS, country, referrer, session depth (pageviews per
   session), and pages with their titles.
 - Panels show their top values; **show all** expands a panel into a scrollable
