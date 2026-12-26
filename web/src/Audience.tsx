@@ -623,12 +623,12 @@ export function Audience({
         />
         <Pages
           rows={overview?.paths ?? []}
-          total={overview?.panelTotals?.path ?? 0}
-          size={overview?.panelSizes?.path}
+          total={overview?.panelTotals?.page ?? 0}
+          size={overview?.panelSizes?.page}
           loadAll={loadPanel}
-          dim="path"
-          selected={filters.path?.values ?? []}
-          not={filters.path?.not ?? false}
+          dim="page"
+          selected={filters.page?.values ?? []}
+          not={filters.page?.not ?? false}
           onSelect={toggleValue}
         />
       </div>

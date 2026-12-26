@@ -64,7 +64,8 @@ import is a snapshot for iterating on the view, not a second tracker.
   to every action in the visit as `entry_referrer`, so selecting a referrer
   includes the whole visit. The referrer panel counts visits.
 - Panels: device, browser, OS, country, screen, language, and pages with their
-  titles.
+  titles. Pages include their query string when present and filter by the full
+  path plus query.
 - The **sessions** card is the first visitor panel and spans the full row. It
   is a 12px aligned table with columns for visits, views (only pageviews are
   imported), location, browser, OS, device, latest referrer, and last seen

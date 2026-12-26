@@ -79,6 +79,7 @@ const AUD_GROUPS: Record<string, string> = {
   language: "coalesce(language, 'unknown')",
   referrer: ENTRY_REFERRER,
   path: "path",
+  page: "path || case when query is not null and query <> '' then '?' || query else '' end",
   screen: "coalesce(screen, 'unknown')",
   query: "coalesce(nullif(query, ''), '(none)')",
   city: "coalesce(nullif(city, ''), 'unknown')",
@@ -108,6 +109,7 @@ const PANEL_DIMS: Record<string, { by: AudienceGrain }> = {
   depth: { by: "sessions" },
   referrer: { by: "visits" },
   path: { by: "views" },
+  page: { by: "views" },
 };
 
 /** exclude=device:mobile. An exclusion applies to every dimension and panel,
@@ -575,6 +577,7 @@ app.get("/api/audience/overview", (c) => {
       depth: dimTotal("depth", "sessions"),
       referrer: dimTotal("referrer", "visits"),
       path: dimTotal("path", "views"),
+      page: dimTotal("page", "views"),
     };
 
     const panelSizes = {
@@ -587,11 +590,13 @@ app.get("/api/audience/overview", (c) => {
       depth: dimSize("depth"),
       referrer: dimSize("referrer"),
       path: dimSize("path"),
+      page: dimSize("page"),
     };
 
-    const pathRows = group("path", "views", "path", 16);
+    const pathRows = group(AUD_GROUPS.page, "views", "page", 16);
+    const rawPaths = [...new Set(pathRows.map((r) => r.key.split("?")[0]))];
     const titleScope = scopeParams.length ? " and x.service = ?" : "";
-    const titles = pathRows.length
+    const titles = rawPaths.length
       ? q(
           `select v.path as key,
                   (select x.title from view x
@@ -600,18 +605,21 @@ app.get("/api/audience/overview", (c) => {
                     order by x.ts_ms desc limit 1) as title
              from view v
             where v.ts_ms >= ? and v.ts_ms <= ?
-              and v.path in (${pathRows.map(() => "?").join(",")})
+              and v.path in (${rawPaths.map(() => "?").join(",")})
             group by 1`,
           from,
           to,
           ...scopeParams,
           from,
           to,
-          ...pathRows.map((r) => r.key),
+          ...rawPaths,
         )
       : [];
     const titleByPath = new Map(titles.map((t) => [String(t.key), t.title]));
-    const paths = pathRows.map((r) => ({ ...r, title: titleByPath.get(r.key) ?? null }));
+    const paths = pathRows.map((r) => ({
+      ...r,
+      title: titleByPath.get(r.key.split("?")[0]) ?? null,
+    }));
 
     return {
       from,
