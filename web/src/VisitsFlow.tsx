@@ -8,7 +8,7 @@ const TOP_NODES = 6;
 const OTHER = "\u0000other";
 const NODE_W = 148;
 const COL_GAP = 44;
-const HEADER = 24;
+const HEADER = 8;
 const FLOW_HEIGHT = 330;
 const NODE_GAP = 7;
 const MIN_NODE_H = 18;
@@ -43,7 +43,6 @@ type FlowLink = {
 type Flow = {
   nodes: FlowNode[];
   links: FlowLink[];
-  headers: string[];
   width: number;
   height: number;
   continues: number;
@@ -282,7 +281,7 @@ function buildFlow(data: AudienceVisits): Flow {
     .filter((p) => p.paths.length > FLOW_STEPS)
     .reduce((sum, p) => sum + p.count, 0);
   const height = Math.max(HEADER + FLOW_HEIGHT, ...nodes.map((n) => n.y + n.h)) + 8;
-  return { nodes, links, headers: flowedHeaders(), width, height, continues };
+  return { nodes, links, width, height, continues };
 }
 
 function buildAllColumns(data: AudienceVisits): AllColumns {
@@ -419,15 +418,6 @@ export function VisitsFlow({
                     />
                   ))}
                 </svg>
-                {flow.headers.map((header, i) => (
-                  <div
-                    key={header}
-                    className="absolute top-0 font-mono text-[10px] tracking-widest text-faint uppercase"
-                    style={{ left: i * (NODE_W + COL_GAP) + 2 }}
-                  >
-                    {header}
-                  </div>
-                ))}
                 {flow.nodes.map((node) => {
                   const style = {
                     left: node.x,
