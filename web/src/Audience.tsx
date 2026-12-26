@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   AppWindow,
   Building2,
@@ -273,17 +273,6 @@ export function Audience({
     setFilters((prev) => ({ ...prev, [group]: { values: names, not: true } }));
   };
 
-  // One row by default; offer the rest only when the row actually overflows.
-  useEffect(() => {
-    const el = legendRef.current;
-    if (!el || expanded) return;
-    const check = () => setOverflowing(el.scrollWidth > el.clientWidth + 1);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [expanded, legend.length]);
-
   const t = overview?.totals;
 
   // Positive dimensions follow the AND/OR control; negative dimensions always
@@ -406,12 +395,7 @@ export function Audience({
       {overview && series && (
         <>
       <div className="py-2">
-        <div
-          ref={legendRef}
-          className={`flex items-center gap-1.5 ${
-            expanded ? "max-h-[104px] flex-wrap overflow-y-auto" : "flex-nowrap overflow-hidden"
-          }`}
-        >
+        <div className="flex max-h-[104px] flex-wrap items-center gap-1.5 overflow-y-auto">
         {legend.map(({ name, count, selected }, i) => (
           <button
             key={name}
@@ -447,16 +431,6 @@ export function Audience({
           </button>
         ))}
         </div>
-        {(overflowing || expanded) && (
-          <div className="mt-1 text-center">
-            <button
-              onClick={() => setExpanded((v) => !v)}
-              className="rounded px-1.5 py-0.5 font-mono text-[13px] text-muted hover:text-fg"
-            >
-              {expanded ? "collapse" : "expand"}
-            </button>
-          </div>
-        )}
       </div>
 
       {/* The filter area holds only the query. Actions sit outside it so the
