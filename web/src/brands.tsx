@@ -58,7 +58,7 @@ export function CountryIcon({ code, size = 14 }: { code: string; size?: number }
   return (
     <span
       className="inline-flex select-none overflow-hidden rounded-[2px]"
-      style={{ width: size, height: size }}
+      style={{ width: size, height: (size * 2) / 3 }}
     >
       <img
         src={src}
@@ -68,7 +68,7 @@ export function CountryIcon({ code, size = 14 }: { code: string; size?: number }
         aria-hidden="true"
         loading="lazy"
         decoding="async"
-        className="h-full w-full object-cover"
+        className="h-full w-full object-contain"
       />
     </span>
   );
