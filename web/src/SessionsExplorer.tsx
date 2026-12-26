@@ -96,12 +96,13 @@ export function SessionsExplorer({
         </h2>
       </div>
       <div className="max-h-[260px] overflow-auto">
-        <table className="w-full min-w-[1000px] border-collapse text-left font-mono text-[12px]">
+        <table className="w-full min-w-[1240px] border-collapse text-left font-mono text-[12px]">
           <thead className="sticky top-0 z-10 bg-panel">
             <tr className="border-b border-line text-[12px] text-muted">
               <th className="px-3 py-1.5 font-normal">last seen</th>
               <th className="px-2 py-1.5 text-right font-normal">visits</th>
               <th className="px-2 py-1.5 text-right font-normal">pages</th>
+              <th className="px-2 py-1.5 font-normal">latest source</th>
               <th className="px-2 py-1.5 font-normal">device</th>
               <th className="px-2 py-1.5 font-normal">browser</th>
               <th className="px-2 py-1.5 font-normal">os</th>
@@ -113,7 +114,7 @@ export function SessionsExplorer({
           <tbody>
             {sessions.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-muted">
+                <td colSpan={10} className="px-3 py-8 text-center text-muted">
                   {loading ? "loading sessions…" : "no sessions"}
                 </td>
               </tr>
@@ -128,6 +129,12 @@ export function SessionsExplorer({
                 </td>
                 <td className="px-2 py-1.5 text-right">{fmt(session.visits)}</td>
                 <td className="px-2 py-1.5 text-right">{fmt(session.pageviews)}</td>
+                <td
+                  className="max-w-[220px] truncate px-2 py-1.5 whitespace-nowrap"
+                  title={session.latest_source}
+                >
+                  {session.latest_source}
+                </td>
                 <td className="px-2 py-1.5">
                   <Meta
                     icon={<DeviceIcon device={session.device ?? "unknown"} size={14} />}

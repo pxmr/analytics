@@ -73,6 +73,7 @@ export type SessionSummary = {
   pageviews: number;
   visits: number;
   entry_source: string;
+  latest_source: string;
   landing: string;
   exit: string;
   device: string | null;
