@@ -42,11 +42,13 @@ CREATE TABLE view (
   region          TEXT,
   city            TEXT,
   distinct_id     TEXT,
+  entry_referrer  TEXT,
   depth           INTEGER
 );
 CREATE INDEX IF NOT EXISTS view_ts          ON view (ts_ms);
 CREATE INDEX IF NOT EXISTS view_service_ts  ON view (service, ts_ms);
 CREATE INDEX IF NOT EXISTS view_session     ON view (session);
+CREATE INDEX IF NOT EXISTS view_visit       ON view (visit_id, ts_ms);
 CREATE INDEX IF NOT EXISTS view_path        ON view (path, ts_ms);
 """
 
@@ -101,10 +103,28 @@ def main(src: str, db: str) -> None:
                 text(row["distinct_id"]),
             ))
 
+    # The referrer is stored on the landing action. Repeat the visit's entry
+    # referrer on every action so a referrer filter covers the whole visit.
+    entry_by_visit: dict[str, tuple[int, int, str | None]] = {}
+    for i, row in enumerate(rows):
+        visit = row[8]
+        if not visit:
+            continue
+        ts, ref = row[0], row[5]
+        current = entry_by_visit.get(visit)
+        if current is None or ts < current[0] or (ts == current[0] and i < current[1]):
+            entry_by_visit[visit] = (ts, i, ref)
+    rows = [
+        (*row, entry_by_visit.get(row[8], (0, 0, None))[2] if row[8] else None)
+        for row in rows
+    ]
+
     conn.executemany(
         "INSERT INTO view (ts_ms, service, path, query, title, referrer_domain, "
         "referrer_path, session, visit_id, device, browser, os, screen, language, "
-        "country, region, city, distinct_id) VALUES (" + ",".join("?" * 18) + ")",
+        "country, region, city, distinct_id, entry_referrer) VALUES ("
+        + ",".join("?" * 19)
+        + ")",
         rows,
     )
 

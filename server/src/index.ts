@@ -12,6 +12,12 @@ const DB_PATH = process.env.DB ?? path.join(ROOT, "data", "analytics.db");
 const db = new DatabaseSync(DB_PATH);
 const q = (sql: string, ...params: (string | number)[]) =>
   db.prepare(sql).all(...params) as Record<string, string | number | null>[];
+const VIEW_COLUMNS = new Set(
+  q("pragma table_info(view)").map((row) => String(row.name)),
+);
+const ENTRY_REFERRER = VIEW_COLUMNS.has("entry_referrer")
+  ? "coalesce(nullif(entry_referrer, ''), '(direct)')"
+  : "coalesce(nullif(referrer_domain, ''), '(direct)')";
 
 const STEPS = [
   { max: 6 * 3600e3, step: 5 * 60e3, label: "5m" },
@@ -69,7 +75,7 @@ const AUD_GROUPS: Record<string, string> = {
   browser: "coalesce(browser, 'unknown')",
   os: "coalesce(os, 'unknown')",
   language: "coalesce(language, 'unknown')",
-  referrer: "coalesce(nullif(referrer_domain, ''), '(direct)')",
+  referrer: ENTRY_REFERRER,
   path: "path",
   screen: "coalesce(screen, 'unknown')",
   query: "coalesce(nullif(query, ''), '(none)')",
@@ -82,7 +88,15 @@ const AUD_GROUPS: Record<string, string> = {
 
 /** Dimensions that have a panel, and whether the panel counts views or
  *  sessions. The panel endpoint returns all rows for an expanded card. */
-const PANEL_DIMS: Record<string, { by: "views" | "sessions" }> = {
+type AudienceGrain = "views" | "sessions" | "visits";
+const grainSql = (by: AudienceGrain) =>
+  by === "sessions"
+    ? "count(distinct session)"
+    : by === "visits"
+      ? "count(distinct visit_id)"
+      : "count(*)";
+
+const PANEL_DIMS: Record<string, { by: AudienceGrain }> = {
   device: { by: "sessions" },
   browser: { by: "sessions" },
   os: { by: "sessions" },
@@ -90,7 +104,7 @@ const PANEL_DIMS: Record<string, { by: "views" | "sessions" }> = {
   screen: { by: "sessions" },
   language: { by: "sessions" },
   depth: { by: "sessions" },
-  referrer: { by: "views" },
+  referrer: { by: "visits" },
   path: { by: "views" },
 };
 
@@ -197,7 +211,9 @@ app.get("/api/audience/visits", (c) => {
 
   const body = memo(`visits:${scope}:${key}:${from}:${to}`, () => {
     const rows = q(
-      `select visit_id, path, referrer_domain
+      `select visit_id, path, referrer_domain, ${
+        VIEW_COLUMNS.has("entry_referrer") ? "entry_referrer" : "null as entry_referrer"
+      }
          from view
         where ts_ms >= ? and ts_ms <= ?${where} and visit_id is not null
         order by visit_id, ts_ms, id`,
@@ -211,7 +227,10 @@ app.get("/api/audience/visits", (c) => {
       const id = String(row.visit_id);
       let visit = visits.get(id);
       if (!visit) {
-        const domain = typeof row.referrer_domain === "string" ? row.referrer_domain : "";
+        const entry =
+          typeof row.entry_referrer === "string" ? row.entry_referrer : "";
+        const domain =
+          entry || (typeof row.referrer_domain === "string" ? row.referrer_domain : "");
         visit = { source: domain || "(direct)", paths: [] };
         visits.set(id, visit);
       }
@@ -300,8 +319,8 @@ app.get("/api/audience/overview", (c) => {
     // A panel shows the filtered data, not the global distribution. It applies
     // every filter except its own dimension's inclusion, so a positive
     // selection can still be widened from the list; exclusions always apply.
-    const group = (expr: string, by: "views" | "sessions", dim: string, limit = 12) => {
-      const agg = by === "sessions" ? "count(distinct session)" : "count(*)";
+    const group = (expr: string, by: AudienceGrain, dim: string, limit = 12) => {
+      const agg = grainSql(by);
       const i = inclusionSql(inc, dim, op);
       const e = exclusionSql(exc);
       const rows = q(
@@ -323,11 +342,11 @@ app.get("/api/audience/overview", (c) => {
       return { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
     };
 
-    const dimTotal = (dim: string, by: "views" | "sessions") => {
+    const dimTotal = (dim: string, by: AudienceGrain) => {
       const w = dimScope(dim);
       return Number(
         q(
-          `select ${by === "sessions" ? "count(distinct session)" : "count(*)"} as n
+          `select ${grainSql(by)} as n
              from view where ts_ms >= ? and ts_ms <= ?${w.sql}`,
           from,
           to,
@@ -357,7 +376,7 @@ app.get("/api/audience/overview", (c) => {
       screen: dimTotal("screen", "sessions"),
       language: dimTotal("language", "sessions"),
       depth: dimTotal("depth", "sessions"),
-      referrer: dimTotal("referrer", "views"),
+      referrer: dimTotal("referrer", "visits"),
       path: dimTotal("path", "views"),
     };
 
@@ -412,12 +431,7 @@ app.get("/api/audience/overview", (c) => {
       paths,
       panelTotals,
       panelSizes,
-      referrers: group(
-        "coalesce(nullif(referrer_domain, ''), '(direct)')",
-        "views",
-        "referrer",
-        16,
-      ),
+      referrers: group(ENTRY_REFERRER, "visits", "referrer", 16),
       device: group("coalesce(device, 'unknown')", "sessions", "device"),
       browser: group("coalesce(browser, 'unknown')", "sessions", "browser"),
       os: group("coalesce(os, 'unknown')", "sessions", "os"),
@@ -443,7 +457,7 @@ app.get("/api/audience/panel", (c) => {
   const e = exclusionSql(exc);
   const where = scopeSql + i.sql + e.sql;
   const params = [...scopeParams, ...i.params, ...e.params];
-  const agg = panel.by === "sessions" ? "count(distinct session)" : "count(*)";
+  const agg = grainSql(panel.by);
 
   const body = memo(`panel:${dim}:${scope}:${key}:${from}:${to}`, () => {
     const total = Number(

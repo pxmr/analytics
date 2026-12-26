@@ -255,9 +255,11 @@ function buildFlow(data: AudienceVisits): Flow {
 export function VisitsFlow({
   data,
   onSelectPage,
+  onSelectReferrer,
 }: {
   data: AudienceVisits | null;
   onSelectPage: (path: string) => void;
+  onSelectReferrer: (source: string) => void;
 }) {
   const flow = useMemo(() => (data ? buildFlow(data) : null), [data]);
   if (!data || !flow) return null;
@@ -303,15 +305,21 @@ export function VisitsFlow({
             {flow.nodes.map((node) => (
               <g
                 key={node.id}
-                style={{ cursor: node.column > 0 && !node.other ? "pointer" : "default" }}
+                style={{ cursor: !node.other ? "pointer" : "default" }}
                 onClick={
-                  node.column > 0 && !node.other ? () => onSelectPage(node.key) : undefined
+                  node.other
+                    ? undefined
+                    : () =>
+                        node.column === 0
+                          ? onSelectReferrer(node.key)
+                          : onSelectPage(node.key)
                 }
               >
                 <title>
                   {node.label} · {fmt(node.count)} visits
                   {node.exits ? ` · ${fmt(node.exits)} exits` : ""}
                   {node.continues ? ` · ${fmt(node.continues)} continue` : ""}
+                  {node.column === 0 && !node.other ? " · filter referrer" : ""}
                 </title>
                 <rect
                   x={node.x}

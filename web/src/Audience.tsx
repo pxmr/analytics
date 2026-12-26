@@ -588,7 +588,11 @@ export function Audience({
             action-driven
           </span>
         </h2>
-        <VisitsFlow data={visits} onSelectPage={(path) => toggleValue("path", path)} />
+        <VisitsFlow
+          data={visits}
+          onSelectPage={(path) => toggleValue("path", path)}
+          onSelectReferrer={(source) => toggleValue("referrer", source)}
+        />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <Panel
             title="referrer"
