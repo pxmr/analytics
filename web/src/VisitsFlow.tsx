@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { colorOf, fmt, type AudienceVisits, type VisitPath } from "./api";
 import { ReferrerIcon } from "./referrers";
 
@@ -529,7 +530,7 @@ function TopPaths({
   const compact = paths.slice(0, 12);
   const q = query.trim().toLowerCase();
   const all = expanded
-    ? paths.filter((p) => !q || p.paths.join(" → ").toLowerCase().includes(q))
+    ? paths.filter((p) => !q || p.paths.join(" ").toLowerCase().includes(q))
     : compact;
   const max = Math.max(1, ...compact.map((p) => p.count));
   const canExpand = pathCount > compact.length;
@@ -582,7 +583,14 @@ function TopPaths({
               <div className="relative z-10 flex min-w-0 flex-1 flex-wrap items-center gap-1 font-mono text-[12px]">
                 {path.paths.map((page, j) => (
                   <span key={`${page}:${j}`} className="flex items-center gap-1">
-                    {j > 0 && <span className="text-faint">→</span>}
+                    {j > 0 && (
+                      <ChevronRight
+                        size={12}
+                        strokeWidth={1.75}
+                        className="shrink-0 text-faint"
+                        aria-hidden="true"
+                      />
+                    )}
                     <button
                       onClick={() => onSelectPage(page)}
                       title={`filter page: ${page}`}
