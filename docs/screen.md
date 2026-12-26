@@ -87,7 +87,8 @@ Browser, OS and country values are labelled by meaning:
 
 Device values are only capitalized (`mobile` → `Mobile`), and screen values are
 formatted as `1920 × 1080`. Language tags use built-in names (`en-US` →
-American English, `pt-BR` → Brazilian Portuguese). The raw token stays the
+American English, `pt-BR` → Brazilian Portuguese); POSIX modifiers stay
+visible (`en-US@posix` → American English (posix)). The raw token stays the
 filter key; labels describe the stored signature, not the product behind it.
 
 ## Marks and flags

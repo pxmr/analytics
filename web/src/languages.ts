@@ -13,9 +13,13 @@ try {
 
 export function languageLabel(value: string | null | undefined): string {
   if (!value || value.toLowerCase() === "unknown") return "Unknown";
-  const tag = value.replace(/_/g, "-");
+  const normalized = value.replace(/_/g, "-");
+  const at = normalized.indexOf("@");
+  const tag = at >= 0 ? normalized.slice(0, at) : normalized;
+  const modifier = at >= 0 ? normalized.slice(at + 1) : "";
   try {
-    return languageNames?.of(tag) ?? value;
+    const label = languageNames?.of(tag) ?? value;
+    return modifier ? `${label} (${modifier})` : label;
   } catch {
     return value;
   }
