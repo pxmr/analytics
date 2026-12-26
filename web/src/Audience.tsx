@@ -489,7 +489,13 @@ export function Audience({
           visitor
         </h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <SessionsExplorer from={from} to={to} filters={filters} op={op} />
+          <SessionsExplorer
+            from={from}
+            to={to}
+            filters={filters}
+            op={op}
+            onSelect={toggleValue}
+          />
           <Panel
             title="device"
             rows={overview?.device ?? []}

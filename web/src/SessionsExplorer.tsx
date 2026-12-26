@@ -72,11 +72,13 @@ export function SessionsExplorer({
   to,
   filters,
   op,
+  onSelect,
 }: {
   from: number;
   to: number;
   filters: Record<string, Filter>;
   op: IncludeOp;
+  onSelect: (dim: string, value: string) => void;
 }) {
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<AudienceSessions | null>(null);
@@ -111,6 +113,15 @@ export function SessionsExplorer({
   const start = total && sessions.length ? offset + 1 : 0;
   const end = total ? Math.min(offset + sessions.length, total) : 0;
 
+  const propClass = (dim: string, value: string) => {
+    const current = filters[dim];
+    const active = current?.values.includes(value) ?? false;
+    const dimmed = !!current?.values.length && !active && !current?.not;
+    return `min-w-0 w-full overflow-hidden py-1.5 text-left hover:bg-panel-2 hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+      active ? "text-accent" : ""
+    } ${dimmed ? "opacity-40" : ""}`;
+  };
+
   return (
     <div className="col-span-full flex h-[352px] flex-col">
       <div className="shrink-0 px-[13px] pb-1">
@@ -128,59 +139,91 @@ export function SessionsExplorer({
         {sessions.map((session) => (
           <div
             key={session.session}
-            className={`grid ${GRID_COLS} items-center gap-x-2 border-b border-line/50 px-3 py-1.5 font-mono text-[12px] text-fg/80 last:border-0 hover:bg-panel-2`}
+            className={`grid ${GRID_COLS} items-center gap-x-2 border-b border-line/50 px-3 font-mono text-[12px] text-fg/80 last:border-0 hover:bg-panel-2`}
           >
             <span
-              className="whitespace-nowrap text-muted"
+              className="py-1.5 whitespace-nowrap text-muted"
               title={formatFullTs(session.last_ts)}
             >
               {formatSeen(session.last_ts)}
             </span>
-            <span className="text-right whitespace-nowrap">
+            <span className="py-1.5 text-right whitespace-nowrap">
               {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
             </span>
-            <span className="text-right whitespace-nowrap">
+            <span className="py-1.5 text-right whitespace-nowrap">
               {fmt(session.pageviews)} {session.pageviews === 1 ? "page" : "pages"}
             </span>
-            <span className="overflow-hidden">
+            <button
+              type="button"
+              title={`filter browser: ${browserLabel(session.browser)}`}
+              onClick={() => onSelect("browser", session.browser ?? "unknown")}
+              className={propClass("browser", session.browser ?? "unknown")}
+            >
               <Meta
                 icon={<BrowserIcon value={session.browser} size={14} />}
                 label={browserLabel(session.browser)}
               />
-            </span>
-            <span className="overflow-hidden">
-              <Meta
-                icon={<OsIcon value={session.os} size={14} />}
-                label={osLabel(session.os)}
-              />
-            </span>
-            <span className="overflow-hidden">
+            </button>
+            <button
+              type="button"
+              title={`filter os: ${osLabel(session.os)}`}
+              onClick={() => onSelect("os", session.os ?? "unknown")}
+              className={propClass("os", session.os ?? "unknown")}
+            >
+              <Meta icon={<OsIcon value={session.os} size={14} />} label={osLabel(session.os)} />
+            </button>
+            <button
+              type="button"
+              title={`filter device: ${deviceLabel(session.device)}`}
+              onClick={() => onSelect("device", session.device ?? "unknown")}
+              className={propClass("device", session.device ?? "unknown")}
+            >
               <Meta
                 icon={<DeviceIcon device={session.device ?? "unknown"} size={14} />}
                 label={deviceLabel(session.device)}
               />
-            </span>
-            <span className="overflow-hidden">
+            </button>
+            <button
+              type="button"
+              title={`filter screen: ${screenLabel(session.screen)}`}
+              onClick={() => onSelect("screen", session.screen ?? "unknown")}
+              className={propClass("screen", session.screen ?? "unknown")}
+            >
               <Meta
                 icon={<ScreenIcon value={session.screen ?? "unknown"} size={14} />}
                 label={screenLabel(session.screen)}
               />
-            </span>
-            <span className="overflow-hidden">
+            </button>
+            <button
+              type="button"
+              title={`filter country: ${countryLabel(session.country)}`}
+              onClick={() => onSelect("country", session.country ?? "??")}
+              className={propClass("country", session.country ?? "??")}
+            >
               <Meta
                 icon={<CountryIcon code={session.country ?? "??"} size={14} />}
                 label={countryLabel(session.country)}
               />
-            </span>
-            <span className="overflow-hidden whitespace-nowrap">
+            </button>
+            <button
+              type="button"
+              title={`filter language: ${languageLabel(session.language)}`}
+              onClick={() => onSelect("language", session.language ?? "unknown")}
+              className={`${propClass("language", session.language ?? "unknown")} whitespace-nowrap`}
+            >
               {languageLabel(session.language)}
-            </span>
-            <span className="overflow-hidden">
+            </button>
+            <button
+              type="button"
+              title={`filter referrer: ${session.latest_source}`}
+              onClick={() => onSelect("referrer", session.latest_source)}
+              className={propClass("referrer", session.latest_source)}
+            >
               <Meta
                 icon={<ReferrerIcon domain={session.latest_source} size={14} />}
                 label={session.latest_source}
               />
-            </span>
+            </button>
           </div>
         ))}
       </div>
