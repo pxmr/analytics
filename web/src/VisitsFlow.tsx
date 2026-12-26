@@ -288,7 +288,7 @@ export function VisitsFlow({
   onSelectPage: (path: string) => void;
   onSelectReferrer: (source: string) => void;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(true);
   const [scrollTop, setScrollTop] = useState(0);
   const scrollFrame = useRef<number | null>(null);
   const flow = useMemo(() => (data ? buildFlow(data, showAll) : null), [data, showAll]);
