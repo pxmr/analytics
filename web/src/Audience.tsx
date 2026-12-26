@@ -345,33 +345,35 @@ export function Audience({
         )}
       </div>
 
-      <section className="mt-2 rounded border border-line bg-panel px-2 pt-2">
-        <Chart
-          data={chartData}
-          colours={colours}
-          labelOf={
-            group === "browser"
-              ? browserLabel
-              : group === "os"
-                ? osLabel
-                : group === "country"
-                  ? countryLabel
-                  : group === "language"
-                    ? languageLabel
-                    : group === "device"
-                      ? deviceLabel
-                      : group === "screen"
-                        ? screenLabel
-                        : undefined
-          }
-          stacked={stacked && group !== "none"}
-          onZoom={onZoom}
-          onReset={onReset}
-        />
-        <div className="pb-1 pr-1 text-right font-mono text-[12px] text-faint">
+      <div className="mt-2 flex flex-col">
+        <section className="rounded border border-line bg-panel px-2 pt-2">
+          <Chart
+            data={chartData}
+            colours={colours}
+            labelOf={
+              group === "browser"
+                ? browserLabel
+                : group === "os"
+                  ? osLabel
+                  : group === "country"
+                    ? countryLabel
+                    : group === "language"
+                      ? languageLabel
+                      : group === "device"
+                        ? deviceLabel
+                        : group === "screen"
+                          ? screenLabel
+                          : undefined
+            }
+            stacked={stacked && group !== "none"}
+            onZoom={onZoom}
+            onReset={onReset}
+          />
+        </section>
+        <div className="px-[13px] pt-1.5 text-right font-mono text-[12px] text-faint">
           drag to zoom · double-click to reset
         </div>
-      </section>
+      </div>
 
       {overview && series && (
         <>
@@ -738,8 +740,8 @@ function Panel({
     if (!canExpand) setExpanded(false);
   }, [canExpand]);
   return (
-    <section className="rounded border border-line bg-panel">
-      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+    <div className="flex min-h-0 flex-col">
+      <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
           {title}
           {size != null && (
@@ -758,52 +760,54 @@ function Panel({
           </button>
         )}
       </div>
-      <div className={`px-3 py-2 ${expanded ? "max-h-[420px] overflow-y-auto" : ""}`}>
-        {shown.length === 0 && (
-          <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
-        )}
-        {shown.map((r) => {
-          const active = dim ? (selected ?? []).includes(r.key) : false;
-          // A positive filter dims the values it leaves out. A negative filter
-          // removes its values from the data, so the remaining rows are normal.
-          const filtering = (selected ?? []).length > 0;
-          const dimmed = filtering && !active && !not;
-          const Row = onSelect ? "button" : "div";
-          return (
-          <Row
-            key={r.key}
-            onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
-            className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
-              onSelect ? "hover:bg-panel-2" : ""
-            } ${dimmed ? "opacity-40" : ""}`}
-          >
-            <div
-              className={`absolute inset-y-[3px] right-0 ${icon ? "left-6" : "left-0"}`}
+      <section className="min-h-0 flex-1 rounded border border-line bg-panel">
+        <div className={`px-3 py-2 ${expanded ? "max-h-[420px] overflow-y-auto" : ""}`}>
+          {shown.length === 0 && (
+            <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
+          )}
+          {shown.map((r) => {
+            const active = dim ? (selected ?? []).includes(r.key) : false;
+            // A positive filter dims the values it leaves out. A negative filter
+            // removes its values from the data, so the remaining rows are normal.
+            const filtering = (selected ?? []).length > 0;
+            const dimmed = filtering && !active && !not;
+            const Row = onSelect ? "button" : "div";
+            return (
+            <Row
+              key={r.key}
+              onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
+              className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
+                onSelect ? "hover:bg-panel-2" : ""
+              } ${dimmed ? "opacity-40" : ""}`}
             >
               <div
-                className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
-                style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-              />
-            </div>
-            {icon && (
-              <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center text-fg select-none">
-                {icon(r.key)}
+                className={`absolute inset-y-[3px] right-0 ${icon ? "left-6" : "left-0"}`}
+              >
+                <div
+                  className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
+                  style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+                />
+              </div>
+              {icon && (
+                <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center text-fg select-none">
+                  {icon(r.key)}
+                </span>
+              )}
+              <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
+                {label ? label(r.key) : r.key === "??" ? "unknown" : r.key}
               </span>
-            )}
-            <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
-              {label ? label(r.key) : r.key === "??" ? "unknown" : r.key}
-            </span>
-            <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
-              {fmt(r.count)}
-            </span>
-            <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
-              {pct(r.count, displayTotal)}
-            </span>
-          </Row>
-          );
-        })}
-      </div>
-    </section>
+              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+                {fmt(r.count)}
+              </span>
+              <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+                {pct(r.count, displayTotal)}
+              </span>
+            </Row>
+            );
+          })}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -852,8 +856,8 @@ function Pages({
     if (!canExpand) setExpanded(false);
   }, [canExpand]);
   return (
-    <section className="rounded border border-line bg-panel">
-      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+    <div className="flex min-h-0 flex-col">
+      <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
           pages
           {size != null && (
@@ -872,58 +876,60 @@ function Pages({
           </button>
         )}
       </div>
-      <div className="px-3 py-2">
-        {expanded && (
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="filter pages"
-            className="mb-1 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
-          />
-        )}
-        <div className={expanded ? "max-h-[420px] overflow-y-auto" : ""}>
-          {shown.length === 0 && (
-            <p className="py-6 text-center font-mono text-[12px] text-faint">
-              {expanded && q ? "no matching pages" : "no data"}
-            </p>
+      <section className="min-h-0 flex-1 rounded border border-line bg-panel">
+        <div className="px-3 py-2">
+          {expanded && (
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="filter pages"
+              className="mb-1 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
+            />
           )}
-          {shown.map((r) => {
-            const active = dim ? (selected ?? []).includes(r.key) : false;
-            const filtering = (selected ?? []).length > 0;
-            const dimmed = filtering && !active && !not;
-            const Row = onSelect ? "button" : "div";
-            return (
-              <Row
-                key={r.key}
-                onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
-                className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
-                  onSelect ? "hover:bg-panel-2" : ""
-                } ${dimmed ? "opacity-40" : ""}`}
-              >
-                <div className="absolute inset-y-[3px] right-0 left-0">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
-                    style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-                  />
-                </div>
-                <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
-                  {r.key}
-                </span>
-                <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
-                  {r.title ?? ""}
-                </span>
-                <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
-                  {fmt(r.count)}
-                </span>
-                <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
-                  {pct(r.count, displayTotal)}
-                </span>
-              </Row>
-            );
-          })}
+          <div className={expanded ? "max-h-[420px] overflow-y-auto" : ""}>
+            {shown.length === 0 && (
+              <p className="py-6 text-center font-mono text-[12px] text-faint">
+                {expanded && q ? "no matching pages" : "no data"}
+              </p>
+            )}
+            {shown.map((r) => {
+              const active = dim ? (selected ?? []).includes(r.key) : false;
+              const filtering = (selected ?? []).length > 0;
+              const dimmed = filtering && !active && !not;
+              const Row = onSelect ? "button" : "div";
+              return (
+                <Row
+                  key={r.key}
+                  onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
+                  className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
+                    onSelect ? "hover:bg-panel-2" : ""
+                  } ${dimmed ? "opacity-40" : ""}`}
+                >
+                  <div className="absolute inset-y-[3px] right-0 left-0">
+                    <div
+                      className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
+                      style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
+                    />
+                  </div>
+                  <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
+                    {r.key}
+                  </span>
+                  <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
+                    {r.title ?? ""}
+                  </span>
+                  <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+                    {fmt(r.count)}
+                  </span>
+                  <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+                    {pct(r.count, displayTotal)}
+                  </span>
+                </Row>
+              );
+            })}
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

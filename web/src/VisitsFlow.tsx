@@ -328,8 +328,8 @@ export function VisitsFlow({
 
   return (
     <div className="mb-4 space-y-4">
-      <section className="rounded border border-line bg-panel">
-        <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+      <div className="flex flex-col">
+        <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
           <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
             visit flow
           </h2>
@@ -340,7 +340,7 @@ export function VisitsFlow({
             {showAll ? "collapse" : "show all"}
           </button>
         </div>
-
+        <section className="rounded border border-line bg-panel">
         {showAll ? (
           <div className="px-3 py-2">
             <input
@@ -395,10 +395,6 @@ export function VisitsFlow({
                   );
                 })}
               </div>
-            </div>
-            <div className="mt-2 font-mono text-[11px] text-faint">
-              all pages per step · links hidden when showing all
-              {continues ? ` · ${fmt(continues)} visits continue beyond page ${FLOW_STEPS}` : ""}
             </div>
           </div>
         ) : (
@@ -502,15 +498,21 @@ export function VisitsFlow({
                 })}
               </div>
             </div>
-            <div className="border-t border-line px-3 py-1.5 font-mono text-[11px] text-faint">
-              top {TOP_NODES} pages per step + other
-              {flow.continues
-                ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
-                : ""}
-            </div>
           </>
         )}
-      </section>
+        </section>
+        <div className="px-[13px] pt-1.5 font-mono text-[11px] text-faint">
+          {showAll
+            ? `all pages per step · links hidden when showing all${
+                continues ? ` · ${fmt(continues)} visits continue beyond page ${FLOW_STEPS}` : ""
+              }`
+            : `top ${TOP_NODES} pages per step + other${
+                flow.continues
+                  ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
+                  : ""
+              }`}
+        </div>
+      </div>
       <TopJourneys paths={data.paths} pathCount={data.pathCount} onSelectPage={onSelectPage} />
     </div>
   );
@@ -535,8 +537,8 @@ function TopJourneys({
   const max = Math.max(1, ...compact.map((p) => p.count));
   const canExpand = pathCount > compact.length;
   return (
-    <section className="rounded border border-line bg-panel">
-      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+    <div className="flex flex-col">
+      <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
           top journeys
           <span className="text-faint"> · {fmt(pathCount)}</span>
@@ -550,6 +552,7 @@ function TopJourneys({
           </button>
         )}
       </div>
+      <section className="rounded border border-line bg-panel">
       <div className="px-3 py-2">
         {expanded && (
           <input
@@ -610,12 +613,13 @@ function TopJourneys({
             </div>
           ))}
         </div>
-        {expanded && all.length > 0 && (
-          <div className="pt-1 font-mono text-[11px] text-faint">
-            {fmt(all.length)} of {fmt(pathCount)} journeys
-          </div>
-        )}
       </div>
-    </section>
+      </section>
+      {expanded && all.length > 0 && (
+        <div className="px-[13px] pt-1.5 font-mono text-[11px] text-faint">
+          {fmt(all.length)} of {fmt(pathCount)} journeys
+        </div>
+      )}
+    </div>
   );
 }
