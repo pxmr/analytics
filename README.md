@@ -10,8 +10,6 @@ every number traceable to a row Umami wrote.
 ## Documentation
 
 - [Screen guide](docs/screen.md): chart, filters, panels, labels, and design rules.
-- [Data mapping](docs/mapping.md): Caddy access log fields and collector projection.
-- [Collector](collector/README.md): separate raw log archive and ingest pipeline.
 - [Third-party notices](THIRD-PARTY.md): marks, assets, fonts, and dependencies.
 
 ## Quick start
@@ -45,8 +43,7 @@ Set `"analytics.localhost": 5240` in `proxy.json` and open
 | `web/` | Vite + React + Tailwind + uPlot dashboard |
 | `server/` | Hono API over the local SQLite `view` |
 | `scripts/` | Umami CSV and Postgres imports |
-| `collector/` | Separate Go pipeline for Caddy access logs |
-| `docs/` | Screen guide, mapping notes, and hero image |
+| `docs/` | Screen guide and hero image |
 | `data/` | Gitignored local database and raw exports |
 
 ## Deploy
@@ -61,7 +58,6 @@ Issues and pull requests are welcome. Before opening a PR:
 
 ```sh
 npm run build
-cd collector && go vet ./... && go test ./...
 ```
 
 ## License

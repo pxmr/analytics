@@ -19,7 +19,6 @@ dist/
 
 # go binaries
 /bin/
-collector/collector
 
 # python bytecode
 __pycache__/

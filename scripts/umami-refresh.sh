@@ -2,8 +2,7 @@
 # Umami Postgres -> view SQLite for the analytics UI.
 #
 # Keeps the screen's source contract: one row per pageview, joined to the
-# session row for device/browser/OS/geo. The collector's event DB is a separate
-# track and is not touched here.
+# session row for device/browser/OS/geo.
 
 set -eu
 umask 022

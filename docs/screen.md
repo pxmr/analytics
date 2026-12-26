@@ -11,10 +11,6 @@ folded into an "other" bucket, and every exclusion is a visible chip.
 table. Umami remains the system of record; this repository only reads it. The
 import is a snapshot for iterating on the view, not a second tracker.
 
-The Caddy log collector in `collector/` is a separate track: it archives the
-raw request stream and builds its own projection, and this screen does not read
-it.
-
 ## Chart
 
 - One chart: `views / sessions / visits`, or one line per kind for any
