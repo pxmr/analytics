@@ -458,22 +458,10 @@ function TopJourneys({
   onSelectPage: (path: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [query, setQuery] = useState("");
   const compact = paths.slice(0, 12);
-  const q = query.trim().toLowerCase();
   const fullPath = (page: string, query: string | null | undefined) =>
     query ? `${page}?${query}` : page;
-  const all = expanded
-    ? paths.filter(
-        (p) =>
-          !q ||
-          p.paths
-            .map((page, j) => fullPath(page, p.queries?.[j]))
-            .join(" ")
-            .toLowerCase()
-            .includes(q),
-      )
-    : compact;
+  const all = expanded ? paths : compact;
   const max = Math.max(1, ...compact.map((p) => p.count));
   const canExpand = pathCount > compact.length;
   return (
@@ -490,25 +478,14 @@ function TopJourneys({
       </CardHeader>
       <section className="rounded border border-line bg-panel">
       <div className="px-3 py-2">
-        {expanded && (
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="filter journeys"
-            className="mb-1 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
-          />
-        )}
-        <div
-          className={`flex items-center gap-2 border-b border-line pb-1 font-mono text-[10px] tracking-widest text-faint uppercase ${expanded ? "sticky top-0 bg-panel" : ""}`}
-        >
+        <div className="flex items-center gap-2 border-b border-line pb-1 font-mono text-[10px] tracking-widest text-faint uppercase">
           <span className="min-w-0 flex-1">path</span>
           <span className="w-20 text-right">visits</span>
           <span className="w-24 text-right">pageviews</span>
         </div>
         <div className={expanded ? "max-h-[360px] overflow-y-auto" : ""}>
           {all.length === 0 && (
-            <p className="py-6 text-center font-mono text-[12px] text-faint">no matching journeys</p>
+            <p className="py-6 text-center font-mono text-[12px] text-faint">no journeys</p>
           )}
           {all.map((path, i) => (
             <div

@@ -858,22 +858,12 @@ function Pages({
   onSelect?: (dim: string, value: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [query, setQuery] = useState("");
   const { data } = useFullPanel(dim, loadAll, expanded);
   const compact = rows.slice(0, 16);
   const full = data
     ? data.rows.map((r) => ({ ...r, title: r.title ?? null }))
     : null;
-  const q = query.trim().toLowerCase();
-  const filtered = full
-    ? full.filter(
-        (r) =>
-          !q ||
-          r.key.toLowerCase().includes(q) ||
-          (r.title ?? "").toLowerCase().includes(q),
-      )
-    : [];
-  const shown = expanded && full ? filtered : compact;
+  const shown = expanded && full ? full : compact;
   const displayTotal = expanded && data ? data.total : total;
   const sizeCount = size ?? rows.length;
   const canExpand = !!dim && !!loadAll && sizeCount > compact.length;
@@ -897,20 +887,9 @@ function Pages({
       </CardHeader>
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className="px-3 py-2">
-          {expanded && (
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="filter pages"
-              className="mb-1 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
-            />
-          )}
           <div className={expanded ? "max-h-[420px] overflow-y-auto" : ""}>
             {shown.length === 0 && (
-              <p className="py-6 text-center font-mono text-[12px] text-faint">
-                {expanded && q ? "no matching pages" : "no data"}
-              </p>
+              <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
             )}
             {shown.map((r) => {
               const active = dim ? (selected ?? []).includes(r.key) : false;
