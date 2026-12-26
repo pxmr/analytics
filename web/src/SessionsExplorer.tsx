@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Languages } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   api,
   fmt,
@@ -160,11 +160,8 @@ export function SessionsExplorer({
                     label={screenLabel(session.screen)}
                   />
                 </td>
-                <td className="px-2 py-1.5">
-                  <Meta
-                    icon={<Languages size={14} strokeWidth={1.75} aria-hidden="true" />}
-                    label={languageLabel(session.language)}
-                  />
+                <td className="px-2 py-1.5 whitespace-nowrap">
+                  {languageLabel(session.language)}
                 </td>
                 <td className="px-2 py-1.5 whitespace-nowrap">
                   <Meta
