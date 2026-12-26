@@ -98,7 +98,7 @@ export function SessionsExplorer({
   const end = total ? Math.min(offset + sessions.length, total) : 0;
 
   return (
-    <section className="rounded border border-line bg-panel">
+    <section className="col-span-full rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
           sessions
@@ -136,8 +136,6 @@ export function SessionsExplorer({
               <span>
                 {fmt(session.pageviews)} {session.pageviews === 1 ? "page" : "pages"}
               </span>
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-faint">
               <Meta
                 icon={<DeviceIcon device={session.device ?? "unknown"} size={12} />}
                 label={deviceLabel(session.device)}
