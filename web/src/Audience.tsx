@@ -321,19 +321,11 @@ export function Audience({
       </div>
 
       <div className="grid grid-cols-2 gap-px border-b border-line bg-line md:grid-cols-5">
-        <Kpi label="visitors" value={fmt(t?.sessions ?? 0)} hint="distinct sessions" />
-        <Kpi label="visits" value={fmt(t?.visits ?? 0)} hint="distinct visit ids" />
-        <Kpi label="views" value={fmt(t?.views ?? 0)} hint="pageviews" />
-        <Kpi
-          label="bounce rate"
-          value={pct(t?.bounces ?? 0, t?.sessions ?? 0)}
-          hint={fmt(t?.bounces ?? 0) + " single-page sessions"}
-        />
-        <Kpi
-          label="visit duration"
-          value={fmtDuration(t?.visitDuration ?? 0)}
-          hint="average per visit"
-        />
+        <Kpi label="visitors" value={fmt(t?.sessions ?? 0)} />
+        <Kpi label="visits" value={fmt(t?.visits ?? 0)} />
+        <Kpi label="views" value={fmt(t?.views ?? 0)} />
+        <Kpi label="bounce rate" value={pct(t?.bounces ?? 0, t?.sessions ?? 0)} />
+        <Kpi label="visit duration" value={fmtDuration(t?.visitDuration ?? 0)} />
       </div>
 
       <div className="flex flex-wrap items-center gap-0.5 border-b border-line py-1.5">
@@ -668,12 +660,11 @@ function FilterChip({
   );
 }
 
-function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Kpi({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-ink px-4 py-3">
-      <div className="font-mono text-[12px] tracking-widest text-faint uppercase">{label}</div>
+      <div className="font-mono text-[12px] tracking-widest text-muted uppercase">{label}</div>
       <div className="mt-1 text-2xl font-medium tracking-tight">{value}</div>
-      {hint && <div className="mt-0.5 font-mono text-[12px] text-faint">{hint}</div>}
     </div>
   );
 }
