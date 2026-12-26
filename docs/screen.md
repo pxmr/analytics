@@ -63,10 +63,10 @@ import is a snapshot for iterating on the view, not a second tracker.
   includes the whole visit. The referrer panel counts visits.
 - Panels: device, browser, OS, country, screen, language, and pages with their
   titles.
-- The **sessions** explorer lists one row per `session_id` with last seen,
-  visits, and pages. It is paginated and filterable; clicking a session opens
-  its full ID (with copy), session attributes, visit sources, and visits with
-  ordered page steps.
+- The **sessions** card is the first visitor panel and lists one row per
+  `session_id` with last seen, visits, pages, and inline device, browser, OS,
+  country, screen, and language icon/text metadata. It is paginated and
+  filterable.
 - Panels show their top values; **show all** expands a panel into a scrollable
   list of every value. Pages also has a path/title filter.
 - Session depth is counted once per session over the snapshot, so it stays

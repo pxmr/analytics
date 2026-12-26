@@ -492,6 +492,7 @@ export function Audience({
           </span>
         </h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <SessionsExplorer from={from} to={to} filters={filters} op={op} />
           <Panel
             title="device"
             rows={overview?.device ?? []}
@@ -569,7 +570,6 @@ export function Audience({
             onSelect={toggleValue}
             label={languageLabel}
           />
-          <SessionsExplorer from={from} to={to} filters={filters} op={op} />
         </div>
       </div>
 
