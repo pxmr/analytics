@@ -19,7 +19,7 @@ import { ReferrerIcon } from "./referrers";
 const LIMIT = 100;
 
 const GRID_COLS =
-  "grid-cols-[minmax(92px,1.05fr)_48px_48px_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(90px,1fr)_minmax(92px,1fr)_minmax(96px,1.05fr)_minmax(120px,1.35fr)]";
+  "grid-cols-[minmax(92px,1.05fr)_76px_76px_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(90px,1fr)_minmax(92px,1fr)_minmax(96px,1.05fr)_minmax(120px,1.35fr)]";
 
 function formatTs(ms: number) {
   return new Date(ms).toLocaleString("en-GB", {
@@ -125,8 +125,12 @@ export function SessionsExplorer({
             className={`grid ${GRID_COLS} items-center gap-x-2 border-b border-line/50 px-3 py-1.5 font-mono text-[12px] text-fg/80 last:border-0 hover:bg-panel-2`}
           >
             <span className="whitespace-nowrap text-muted">{formatTs(session.last_ts)}</span>
-            <span className="text-right">{fmt(session.visits)}</span>
-            <span className="text-right">{fmt(session.pageviews)}</span>
+            <span className="text-right whitespace-nowrap">
+              {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
+            </span>
+            <span className="text-right whitespace-nowrap">
+              {fmt(session.pageviews)} {session.pageviews === 1 ? "page" : "pages"}
+            </span>
             <span className="overflow-hidden">
               <Meta
                 icon={<BrowserIcon value={session.browser} size={14} />}
