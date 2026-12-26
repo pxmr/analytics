@@ -36,8 +36,14 @@ function formatFullTs(ms: number) {
 function formatSeen(ms: number) {
   const diff = Date.now() - ms;
   if (diff >= 0 && diff < 60_000) return "just now";
-  if (diff >= 0 && diff < 3_600_000) return `${Math.floor(diff / 60_000)} min ago`;
-  if (diff >= 0 && diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} h ago`;
+  if (diff >= 0 && diff < 3_600_000) {
+    const minutes = Math.floor(diff / 60_000);
+    return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+  }
+  if (diff >= 0 && diff < 86_400_000) {
+    const hours = Math.floor(diff / 3_600_000);
+    return `about ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  }
   if (diff >= 0 && diff < 7 * 86_400_000) {
     const days = Math.floor(diff / 86_400_000);
     return `${days} ${days === 1 ? "day" : "days"} ago`;
