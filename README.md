@@ -12,6 +12,29 @@ every number traceable to a row Umami wrote.
 - [Screen guide](docs/screen.md): chart, filters, panels, labels, and design rules.
 - [Third-party notices](THIRD-PARTY.md): marks, assets, fonts, and dependencies.
 
+## How it works
+
+Umami Postgres is the system of record. `scripts/umami-refresh.sh` exports
+`website_event` joined to `session` and `website`, and
+`scripts/umami-import.py` writes the local SQLite `view` projection. The Hono
+API reads only that snapshot; the React dashboard is stateless.
+
+Conceptually there are three grains (see [Screen guide](docs/screen.md)):
+
+- **Visitor/session**: fixed context for a session (`device`, `browser`, `os`,
+  `screen`, `language`, `country`, `region`, `city`).
+- **Visit**: `visit_id` groups ordered actions. The landing action’s referrer is
+  copied to every action as `entry_referrer`, so a referrer filter covers the
+  whole visit; `latest_source` is the latest visit’s entry referrer.
+- **Action/pageview**: one `view` row per pageview (`ts_ms`, `service`, `path`,
+  `query`, `title`, `referrer_*`). `path` and `query` are kept separate; Pages
+  and Top journeys group by full `path?query`, while the raw `path` filter
+  still selects the path alone.
+
+The old Caddy log collector was retired; nothing reads `event` logs or writes
+`/var/lib/analytics/analytics.db`. Only the Umami-derived `view` database is in
+use.
+
 ## Quick start
 
 Run the UI against a local Umami export:
@@ -23,8 +46,9 @@ npm run dev                         # api :8787, web :5173
 ```
 
 The API reads `data/analytics.db` (override with `DB=...`) and caches each
-window for 15s. `scripts/umami-refresh.sh` exports live Umami Postgres into the
-same SQLite `view` table on the edge host.
+window for 15s. To refresh the local snapshot from the edge host, copy
+`/var/lib/analytics/view/analytics.db` over `data/analytics.db` (removing stale
+`-wal`/`-shm` files) and restart the API process so it reopens the new file.
 
 For a fixed local hostname through
 [oneport](https://github.com/pxmr/oneport):
