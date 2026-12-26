@@ -45,10 +45,15 @@ type Flow = {
 
 /** Give every visible node a fair share of the column height, with a floor
  *  so one-visit nodes remain readable. */
-function layoutHeights(counts: number[], target: number, gap: number): number[] {
+function layoutHeights(
+  counts: number[],
+  target: number,
+  gap: number,
+  minHeight: number,
+): number[] {
   const n = counts.length;
   if (!n) return [];
-  const usable = Math.max(target - gap * (n - 1), n * MIN_NODE_H);
+  const usable = Math.max(target - gap * (n - 1), n * minHeight);
   const order = counts
     .map((count, i) => ({ count, i }))
     .sort((a, b) => a.count - b.count || a.i - b.i);
@@ -62,7 +67,7 @@ function layoutHeights(counts: number[], target: number, gap: number): number[] 
       break;
     }
     const share = (count / remainingCount) * remainingHeight;
-    const h = Math.max(MIN_NODE_H, share);
+    const h = Math.max(minHeight, share);
     heights[i] = h;
     remainingHeight = Math.max(0, remainingHeight - h);
     remainingCount = Math.max(0, remainingCount - count);
@@ -70,8 +75,11 @@ function layoutHeights(counts: number[], target: number, gap: number): number[] 
   return heights;
 }
 
-function buildFlow(data: AudienceVisits): Flow {
+function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
   const columns = FLOW_STEPS + 1;
+  const topNodes = showAll ? Infinity : TOP_NODES;
+  const nodeGap = showAll ? 2 : NODE_GAP;
+  const minNodeH = showAll ? 14 : MIN_NODE_H;
   const counts: Map<string, { count: number; exits: number; continues: number }>[] =
     Array.from({ length: columns }, () => new Map());
   for (const source of data.sources) {
@@ -95,7 +103,7 @@ function buildFlow(data: AudienceVisits): Flow {
     const sorted = [...column.entries()].sort(
       (a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]),
     );
-    return new Set(sorted.slice(0, TOP_NODES).map(([key]) => key));
+    return new Set(sorted.slice(0, topNodes).map(([key]) => key));
   });
   const visibleKey = (column: number, key: string) =>
     visible[column].has(key) ? key : OTHER;
@@ -138,7 +146,6 @@ function buildFlow(data: AudienceVisits): Flow {
   }
 
   const width = columns * NODE_W + (columns - 1) * COL_GAP;
-  const height = HEADER + FLOW_HEIGHT + 12;
   const nodes: FlowNode[] = [];
   const positions = new Map<string, FlowNode>();
 
@@ -156,7 +163,8 @@ function buildFlow(data: AudienceVisits): Flow {
     const heights = layoutHeights(
       values.map((v) => v.count),
       FLOW_HEIGHT,
-      NODE_GAP,
+      nodeGap,
+      minNodeH,
     );
     let y = HEADER;
     keys.forEach((key, i) => {
@@ -183,7 +191,7 @@ function buildFlow(data: AudienceVisits): Flow {
       };
       nodes.push(node);
       positions.set(id, node);
-      y += heights[i] + NODE_GAP;
+      y += heights[i] + nodeGap;
     });
   }
 
@@ -249,6 +257,7 @@ function buildFlow(data: AudienceVisits): Flow {
   const continues = data.paths
     .filter((p) => p.paths.length > FLOW_STEPS)
     .reduce((sum, p) => sum + p.count, 0);
+  const height = Math.max(HEADER + FLOW_HEIGHT, ...nodes.map((n) => n.y + n.h)) + 8;
   return { nodes, links, headers, width, height, continues };
 }
 
@@ -261,17 +270,28 @@ export function VisitsFlow({
   onSelectPage: (path: string) => void;
   onSelectReferrer: (source: string) => void;
 }) {
-  const flow = useMemo(() => (data ? buildFlow(data) : null), [data]);
+  const [showAll, setShowAll] = useState(false);
+  const flow = useMemo(() => (data ? buildFlow(data, showAll) : null), [data, showAll]);
   if (!data || !flow) return null;
   return (
     <div className="mb-4 space-y-4">
       <section className="rounded border border-line bg-panel">
-        <div className="border-b border-line px-3 py-2">
+        <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
           <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
             visit flow
           </h2>
+          <button
+            onClick={() => setShowAll((v) => !v)}
+            className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+          >
+            {showAll ? "collapse" : "show all"}
+          </button>
         </div>
-        <div className="overflow-x-auto px-2 pt-2 pb-2">
+        <div
+          className={`px-2 pt-2 pb-2 ${
+            showAll ? "max-h-[620px] overflow-auto" : "overflow-x-auto"
+          }`}
+        >
           <svg
             viewBox={`0 0 ${flow.width} ${flow.height}`}
             className="h-auto w-full"
@@ -298,7 +318,7 @@ export function VisitsFlow({
                 d={link.d}
                 fill="none"
                 stroke={link.color}
-                strokeOpacity={0.22}
+                strokeOpacity={showAll ? 0.1 : 0.22}
                 strokeWidth={link.width}
               />
             ))}
@@ -356,7 +376,7 @@ export function VisitsFlow({
           </svg>
         </div>
         <div className="border-t border-line px-3 py-1.5 font-mono text-[11px] text-faint">
-          top {TOP_NODES} pages per step + other
+          {showAll ? "all pages per step" : `top ${TOP_NODES} pages per step + other`}
           {flow.continues
             ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
             : ""}

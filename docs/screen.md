@@ -54,8 +54,10 @@ import is a snapshot for iterating on the view, not a second tracker.
 - The visit flow starts at the entry source, then shows the first five page
   steps (top six nodes per step plus an explicit `other` node). Links are
   weighted by visits; clicking a source filters by entry referrer and clicking
-  a page filters by page. The top paths table lists exact visit sequences with
-  visit and pageview counts and can expand to every path with search.
+  a page filters by page. **show all** expands every page node per step (no
+  `other` bucket) in a scrollable flow. The top paths table lists exact visit
+  sequences with visit and pageview counts and can expand to every path with
+  search.
 - Referrer attribution is visit-level: the landing action's referrer is copied
   to every action in the visit as `entry_referrer`, so selecting a referrer
   includes the whole visit. The referrer panel counts visits.
