@@ -329,10 +329,7 @@ export function VisitsFlow({
   return (
     <div className="mb-4 space-y-4">
       <div className="flex flex-col">
-        <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
-          <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
-            visit flow
-          </h2>
+        <div className="flex shrink-0 justify-end px-[13px] pb-1">
           <button
             onClick={() => setShowAll((v) => !v)}
             className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
@@ -548,20 +545,16 @@ function TopJourneys({
   const canExpand = pathCount > compact.length;
   return (
     <div className="flex flex-col">
-      <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
-        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
-          top journeys
-          <span className="text-faint"> · {fmt(pathCount)}</span>
-        </h2>
-        {canExpand && (
+      {canExpand && (
+        <div className="flex shrink-0 justify-end px-[13px] pb-1">
           <button
             onClick={() => setExpanded((v) => !v)}
             className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <section className="rounded border border-line bg-panel">
       <div className="px-3 py-2">
         {expanded && (

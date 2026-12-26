@@ -766,25 +766,17 @@ function Panel({
   }, [canExpand]);
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
-        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
-          {title}
-          {size != null && (
-            <span className="text-faint" title={`${size} values`}>
-              {" "}
-              · {size}
-            </span>
-          )}
-        </h2>
-        {canExpand && (
+      {canExpand && (
+        <div className="flex shrink-0 justify-end px-[13px] pb-1">
           <button
             onClick={() => setExpanded((v) => !v)}
+            title={`${title}${size != null ? ` · ${size} values` : ""}`}
             className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className={`px-3 py-2 ${expanded ? "max-h-[420px] overflow-y-auto" : ""}`}>
           {shown.length === 0 && (
@@ -882,25 +874,17 @@ function Pages({
   }, [canExpand]);
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="flex shrink-0 items-baseline justify-between px-[13px] pb-1">
-        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
-          pages
-          {size != null && (
-            <span className="text-faint" title={`${size} values`}>
-              {" "}
-              · {size}
-            </span>
-          )}
-        </h2>
-        {canExpand && (
+      {canExpand && (
+        <div className="flex shrink-0 justify-end px-[13px] pb-1">
           <button
             onClick={() => setExpanded((v) => !v)}
+            title={`pages${size != null ? ` · ${size} values` : ""}`}
             className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className="px-3 py-2">
           {expanded && (

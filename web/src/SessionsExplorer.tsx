@@ -124,12 +124,6 @@ export function SessionsExplorer({
 
   return (
     <div className="col-span-full flex h-[352px] flex-col">
-      <div className="shrink-0 px-[13px] pb-1">
-        <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
-          sessions
-          <span className="text-muted"> · {fmt(total)}</span>
-        </h2>
-      </div>
       <div className="min-h-0 flex-1 overflow-y-auto rounded border border-line bg-panel">
         {sessions.length === 0 && (
           <p className="py-8 text-center font-mono text-[12px] text-muted">
