@@ -72,8 +72,9 @@ Browser, OS and country values are labelled by meaning:
 - `CN` → China
 
 Device values are only capitalized (`mobile` → `Mobile`), and screen values are
-formatted as `1920 × 1080`. The raw token stays the filter key; labels describe
-the stored signature, not the product behind it.
+formatted as `1920 × 1080`. Language tags use built-in names (`en-US` →
+American English, `pt-BR` → Brazilian Portuguese). The raw token stays the
+filter key; labels describe the stored signature, not the product behind it.
 
 ## Marks and flags
 

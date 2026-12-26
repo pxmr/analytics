@@ -25,6 +25,7 @@ import { browserLabel } from "./browser-data";
 import { OsIcon } from "./os";
 import { osLabel } from "./os-data";
 import { countryLabel } from "./countries";
+import { languageLabel } from "./languages";
 import { ReferrerIcon } from "./referrers";
 import { Chart } from "./Chart";
 import { PRESETS, type PresetId } from "./time";
@@ -157,17 +158,19 @@ export function Audience({
         ? osLabel(value)
         : dim === "country"
           ? countryLabel(value)
-          : dim === "device"
-            ? deviceLabel(value)
-            : dim === "screen"
-              ? screenLabel(value)
-              : dim === "depth"
-                ? value === "unknown"
-                  ? "unknown"
-                  : Number(value) === 1
-                    ? "1 page"
-                    : `${value} pages`
-                : value;
+          : dim === "language"
+            ? languageLabel(value)
+            : dim === "device"
+              ? deviceLabel(value)
+              : dim === "screen"
+                ? screenLabel(value)
+                : dim === "depth"
+                  ? value === "unknown"
+                    ? "unknown"
+                    : Number(value) === 1
+                      ? "1 page"
+                      : `${value} pages`
+                  : value;
 
   const legend: { name: string; count: number; selected: boolean }[] = (() => {
     if (!series) return [];
@@ -349,11 +352,13 @@ export function Audience({
                 ? osLabel
                 : group === "country"
                   ? countryLabel
-                  : group === "device"
-                    ? deviceLabel
-                    : group === "screen"
-                      ? screenLabel
-                      : undefined
+                  : group === "language"
+                    ? languageLabel
+                    : group === "device"
+                      ? deviceLabel
+                      : group === "screen"
+                        ? screenLabel
+                        : undefined
           }
           stacked={stacked && group !== "none"}
           onZoom={onZoom}
@@ -558,7 +563,7 @@ export function Audience({
             selected={filters.language?.values ?? []}
             not={filters.language?.not ?? false}
             onSelect={toggleValue}
-            label={(k) => (k === "unknown" ? "unknown" : k)}
+            label={languageLabel}
           />
         </div>
       </div>
