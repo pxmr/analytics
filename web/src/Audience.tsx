@@ -727,7 +727,6 @@ function Panel({
   headingIcon,
   rows,
   total,
-  size,
   loadAll,
   sortRows,
   limit = 10,
@@ -753,8 +752,7 @@ function Panel({
   not?: boolean;
   onSelect?: (dim: string, value: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
-  const { data } = useFullPanel(dim, loadAll, expanded);
+  const { data } = useFullPanel(dim, loadAll, true);
   const order = (rs: CountRow[]) => (sortRows ? sortRows(rs) : rs);
 
   // A missing value is pinned last, so reserve the final row for it rather
@@ -765,30 +763,15 @@ function Panel({
     const known = unknown ? ordered.filter((r) => r !== unknown) : ordered;
     return [...known.slice(0, unknown ? limit - 1 : limit), ...(unknown ? [unknown] : [])];
   })();
-  const shown = expanded && data ? order(data.rows) : compact;
-  const displayTotal = expanded && data ? data.total : total;
-  const sizeCount = size ?? rows.length;
-  const canExpand = !!dim && !!loadAll && sizeCount > compact.length;
+  const shown = data ? order(data.rows) : compact;
+  const displayTotal = data ? data.total : total;
   const max = Math.max(1, ...shown.map((r) => r.count));
 
-  useEffect(() => {
-    if (!canExpand) setExpanded(false);
-  }, [canExpand]);
   return (
     <div className="flex min-h-0 flex-col">
-      <CardHeader icon={headingIcon} title={title}>
-        {canExpand && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            title={`${title}${size != null ? ` · ${size} values` : ""}`}
-            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
-          >
-            {expanded ? "collapse" : "show all"}
-          </button>
-        )}
-      </CardHeader>
+      <CardHeader icon={headingIcon} title={title} />
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
-        <div className={`px-3 py-2 ${expanded ? "max-h-[420px] overflow-y-auto" : ""}`}>
+        <div className="max-h-[420px] overflow-y-auto px-3 py-2">
           {shown.length === 0 && (
             <p className="py-6 text-center font-mono text-[13px] text-faint">no data</p>
           )}
@@ -841,7 +824,6 @@ function Panel({
 function Pages({
   rows,
   total,
-  size,
   loadAll,
   dim,
   selected,
@@ -857,37 +839,21 @@ function Pages({
   not?: boolean;
   onSelect?: (dim: string, value: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(true);
-  const { data } = useFullPanel(dim, loadAll, expanded);
+  const { data } = useFullPanel(dim, loadAll, true);
   const compact = rows.slice(0, 16);
   const full = data
     ? data.rows.map((r) => ({ ...r, title: r.title ?? null }))
     : null;
-  const shown = expanded && full ? full : compact;
-  const displayTotal = expanded && data ? data.total : total;
-  const sizeCount = size ?? rows.length;
-  const canExpand = !!dim && !!loadAll && sizeCount > compact.length;
-  const max = Math.max(1, ...(expanded && full ? full : compact).map((r) => r.count));
+  const shown = full ?? compact;
+  const displayTotal = data ? data.total : total;
+  const max = Math.max(1, ...shown.map((r) => r.count));
 
-  useEffect(() => {
-    if (!canExpand) setExpanded(false);
-  }, [canExpand]);
   return (
     <div className="flex min-h-0 flex-col">
-      <CardHeader icon={FileText} title="pages">
-        {canExpand && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            title={`pages${size != null ? ` · ${size} values` : ""}`}
-            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
-          >
-            {expanded ? "collapse" : "show all"}
-          </button>
-        )}
-      </CardHeader>
+      <CardHeader icon={FileText} title="pages" />
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className="px-3 py-2">
-          <div className={expanded ? "max-h-[420px] overflow-y-auto" : ""}>
+          <div className="max-h-[420px] overflow-y-auto">
             {shown.length === 0 && (
               <p className="py-6 text-center font-mono text-[13px] text-faint">no data</p>
             )}

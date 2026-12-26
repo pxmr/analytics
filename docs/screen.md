@@ -55,11 +55,10 @@ import is a snapshot for iterating on the view, not a second tracker.
 - The visit flow starts at the entry source, then shows the first five page
   steps (top six nodes per step plus an explicit `other` node). Links are
   weighted by visits; clicking a source filters by entry referrer and clicking
-  a page filters by page. **show all** expands every page node in the same
-  flow (no `other` bucket) inside a scrollable flow area. The top journeys
-  table lists exact visit sequences with visit and pageview counts and can
-  expand to every journey. Journey steps include their query string when
-  present, so `/devices` and `/devices?q=...` stay distinct.
+  a page filters by page. Every page node is shown in a scrollable flow area.
+  The top journeys table lists every exact visit sequence with visit and
+  pageview counts. Journey steps include their query string when present, so
+  `/devices` and `/devices?q=...` stay distinct.
 - Referrer attribution is visit-level: the landing action's referrer is copied
   to every action in the visit as `entry_referrer`, so selecting a referrer
   includes the whole visit. The referrer panel counts visits.
@@ -71,8 +70,7 @@ import is a snapshot for iterating on the view, not a second tracker.
   imported), location, browser, OS, device, latest referrer, and last seen
   (metadata with icons). Clicking a property selects it as a filter like the
   visitor panels. It is paginated.
-- Panels show their top values; **show all** expands a panel into a scrollable
-  list of every value. Pages also has a path/title filter.
+- Panels show every value in a scrollable list.
 - Session depth is counted once per session over the snapshot, so it stays
   stable when other filters change and can itself be filtered like any other
   dimension.

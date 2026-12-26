@@ -288,12 +288,11 @@ export function VisitsFlow({
   onSelectPage: (path: string) => void;
   onSelectReferrer: (source: string) => void;
 }) {
-  const [showAll, setShowAll] = useState(true);
   const [scrollTop, setScrollTop] = useState(0);
   const scrollFrame = useRef<number | null>(null);
-  const flow = useMemo(() => (data ? buildFlow(data, showAll) : null), [data, showAll]);
+  const flow = useMemo(() => (data ? buildFlow(data, true) : null), [data]);
   const batchedLinks = useMemo(() => {
-    if (!flow || !showAll) return null;
+    if (!flow) return [];
     const buckets = new Map<number, string[]>();
     for (const link of flow.links) {
       const width = Math.max(1, Math.round(link.width));
@@ -305,45 +304,29 @@ export function VisitsFlow({
       width,
       d: parts.join(" "),
     }));
-  }, [flow, showAll]);
+  }, [flow]);
   if (!data || !flow) return null;
 
-  const viewTop = showAll ? Math.max(0, scrollTop - 200) : -Infinity;
-  const viewBottom = showAll ? scrollTop + 900 : Infinity;
-  const visibleNodes = showAll
-    ? flow.nodes.filter((node) => node.y + node.h >= viewTop && node.y <= viewBottom)
-    : flow.nodes;
+  const viewTop = Math.max(0, scrollTop - 200);
+  const viewBottom = scrollTop + 900;
+  const visibleNodes = flow.nodes.filter(
+    (node) => node.y + node.h >= viewTop && node.y <= viewBottom,
+  );
 
   return (
     <div className="mb-4 flex flex-col">
-      <CardHeader icon={Workflow} title="visit flow">
-        <button
-          onClick={() => {
-            setShowAll((v) => !v);
-            setScrollTop(0);
-          }}
-          className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
-        >
-          {showAll ? "collapse" : "show all"}
-        </button>
-      </CardHeader>
+      <CardHeader icon={Workflow} title="visit flow" />
       <section className="rounded border border-line bg-panel">
         <div
-          className={`px-2 pt-2 pb-2 ${
-            showAll ? "max-h-[620px] overflow-auto" : "overflow-x-auto"
-          }`}
-          onScroll={
-            showAll
-              ? (e) => {
-                  const top = e.currentTarget.scrollTop;
-                  if (scrollFrame.current !== null) return;
-                  scrollFrame.current = requestAnimationFrame(() => {
-                    scrollFrame.current = null;
-                    setScrollTop(top);
-                  });
-                }
-              : undefined
-          }
+          className="max-h-[620px] overflow-auto px-2 pt-2 pb-2"
+          onScroll={(e) => {
+            const top = e.currentTarget.scrollTop;
+            if (scrollFrame.current !== null) return;
+            scrollFrame.current = requestAnimationFrame(() => {
+              scrollFrame.current = null;
+              setScrollTop(top);
+            });
+          }}
         >
           <div className="relative" style={{ width: flow.width, height: flow.height }}>
             <svg
@@ -353,27 +336,16 @@ export function VisitsFlow({
               viewBox={`0 0 ${flow.width} ${flow.height}`}
               aria-hidden="true"
             >
-              {batchedLinks
-                ? batchedLinks.map((link) => (
-                    <path
-                      key={link.width}
-                      d={link.d}
-                      fill="none"
-                      stroke="#7dd3fc"
-                      strokeOpacity={0.12}
-                      strokeWidth={link.width}
-                    />
-                  ))
-                : flow.links.map((link) => (
-                    <path
-                      key={link.id}
-                      d={link.d}
-                      fill="none"
-                      stroke={link.color}
-                      strokeOpacity={0.22}
-                      strokeWidth={link.width}
-                    />
-                  ))}
+              {batchedLinks.map((link) => (
+                <path
+                  key={link.width}
+                  d={link.d}
+                  fill="none"
+                  stroke="#7dd3fc"
+                  strokeOpacity={0.12}
+                  strokeWidth={link.width}
+                />
+              ))}
             </svg>
             {visibleNodes.map((node) => {
               const style = {
@@ -439,7 +411,7 @@ export function VisitsFlow({
         </div>
       </section>
       <div className="px-[13px] pt-1.5 font-mono text-[13px] text-faint">
-        {showAll ? `all pages per step` : `top ${TOP_NODES} pages per step + other`}
+        all pages per step
         {flow.continues
           ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
           : ""}
@@ -457,25 +429,13 @@ function TopJourneys({
   pathCount: number;
   onSelectPage: (path: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const compact = paths.slice(0, 12);
   const fullPath = (page: string, query: string | null | undefined) =>
     query ? `${page}?${query}` : page;
-  const all = expanded ? paths : compact;
-  const max = Math.max(1, ...compact.map((p) => p.count));
-  const canExpand = pathCount > compact.length;
+  const all = paths;
+  const max = Math.max(1, ...paths.map((p) => p.count));
   return (
     <div className="flex flex-col">
-      <CardHeader icon={Route} title="top journeys">
-        {canExpand && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
-            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
-          >
-            {expanded ? "collapse" : "show all"}
-          </button>
-        )}
-      </CardHeader>
+      <CardHeader icon={Route} title="top journeys" />
       <section className="rounded border border-line bg-panel">
       <div className="px-3 py-2">
         <div className="flex items-center gap-2 border-b border-line pb-1 font-mono text-[13px] tracking-widest text-faint uppercase">
@@ -483,7 +443,7 @@ function TopJourneys({
           <span className="w-20 text-right">visits</span>
           <span className="w-24 text-right">pageviews</span>
         </div>
-        <div className={expanded ? "max-h-[360px] overflow-y-auto" : ""}>
+        <div className="max-h-[360px] overflow-y-auto">
           {all.length === 0 && (
             <p className="py-6 text-center font-mono text-[13px] text-faint">no journeys</p>
           )}
@@ -531,11 +491,6 @@ function TopJourneys({
         </div>
       </div>
       </section>
-      {expanded && all.length > 0 && (
-        <div className="px-[13px] pt-1.5 font-mono text-[13px] text-faint">
-          {fmt(all.length)} of {fmt(pathCount)} journeys
-        </div>
-      )}
     </div>
   );
 }
