@@ -511,12 +511,12 @@ export function VisitsFlow({
           </>
         )}
       </section>
-      <TopPaths paths={data.paths} pathCount={data.pathCount} onSelectPage={onSelectPage} />
+      <TopJourneys paths={data.paths} pathCount={data.pathCount} onSelectPage={onSelectPage} />
     </div>
   );
 }
 
-function TopPaths({
+function TopJourneys({
   paths,
   pathCount,
   onSelectPage,
@@ -538,7 +538,7 @@ function TopPaths({
     <section className="rounded border border-line bg-panel">
       <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
-          top paths
+          top journeys
           <span className="text-faint"> · {fmt(pathCount)}</span>
         </h2>
         {canExpand && (
@@ -556,7 +556,7 @@ function TopPaths({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="filter paths"
+            placeholder="filter journeys"
             className="mb-1 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
           />
         )}
@@ -569,7 +569,7 @@ function TopPaths({
         </div>
         <div className={expanded ? "max-h-[360px] overflow-y-auto" : ""}>
           {all.length === 0 && (
-            <p className="py-6 text-center font-mono text-[12px] text-faint">no matching paths</p>
+            <p className="py-6 text-center font-mono text-[12px] text-faint">no matching journeys</p>
           )}
           {all.map((path, i) => (
             <div
@@ -612,7 +612,7 @@ function TopPaths({
         </div>
         {expanded && all.length > 0 && (
           <div className="pt-1 font-mono text-[11px] text-faint">
-            {fmt(all.length)} of {fmt(pathCount)} paths
+            {fmt(all.length)} of {fmt(pathCount)} journeys
           </div>
         )}
       </div>

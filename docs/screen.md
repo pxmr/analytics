@@ -49,15 +49,15 @@ import is a snapshot for iterating on the view, not a second tracker.
 
 - KPIs: pageviews, sessions, visits, pages per session, bounce.
 - Panels are grouped into **visitor** (device, browser, OS, country, screen,
-  language: fixed per session) and **visits** (visit flow, top paths, and pages:
-  action-driven).
+  language: fixed per session) and **visits** (visit flow, top journeys, and
+  pages: action-driven).
 - The visit flow starts at the entry source, then shows the first five page
   steps (top six nodes per step plus an explicit `other` node). Links are
   weighted by visits; clicking a source filters by entry referrer and clicking
   a page filters by page. **show all** switches to searchable per-step lists of
-  every page (no `other` bucket; links hidden at that scale). The top paths
+  every page (no `other` bucket; links hidden at that scale). The top journeys
   table lists exact visit sequences with visit and pageview counts and can
-  expand to every path with search.
+  expand to every journey with search.
 - Referrer attribution is visit-level: the landing action's referrer is copied
   to every action in the visit as `entry_referrer`, so selecting a referrer
   includes the whole visit. The referrer panel counts visits.
