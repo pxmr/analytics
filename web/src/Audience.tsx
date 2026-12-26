@@ -549,6 +549,42 @@ export function Audience({
             icon={(k) => <ScreenIcon value={k} />}
           />
           <Panel
+            title="language"
+            rows={overview?.language ?? []}
+            total={overview?.panelTotals?.language ?? 0}
+            size={overview?.panelSizes?.language}
+            loadAll={loadPanel}
+            dim="language"
+            selected={filters.language?.values ?? []}
+            not={filters.language?.not ?? false}
+            onSelect={toggleValue}
+            label={(k) => (k === "unknown" ? "unknown" : k)}
+          />
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
+          visits
+          <span className="ml-2 font-sans tracking-normal normal-case text-faint/70">
+            action-driven
+          </span>
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <Panel
+            title="referrer"
+            rows={overview?.referrers ?? []}
+            total={overview?.panelTotals?.referrer ?? 0}
+            size={overview?.panelSizes?.referrer}
+            loadAll={loadPanel}
+            limit={16}
+            dim="referrer"
+            selected={filters.referrer?.values ?? []}
+            not={filters.referrer?.not ?? false}
+            onSelect={toggleValue}
+            icon={(k) => <ReferrerIcon domain={k} />}
+          />
+          <Panel
             title="session depth"
             rows={overview?.depth ?? []}
             total={overview?.panelTotals?.depth ?? 0}
@@ -564,31 +600,7 @@ export function Audience({
               k === "unknown" ? "unknown" : Number(k) === 1 ? "1 page" : `${k} pages`
             }
           />
-        </div>
-      </div>
-
-      <div className="mt-6">
-        <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
-          visits
-          <span className="ml-2 font-sans tracking-normal normal-case text-faint/70">
-            action-driven
-          </span>
-        </h2>
-        <div className="grid gap-4 xl:grid-cols-3">
-          <Panel
-            title="referrer"
-            rows={overview?.referrers ?? []}
-            total={overview?.panelTotals?.referrer ?? 0}
-            size={overview?.panelSizes?.referrer}
-            loadAll={loadPanel}
-            limit={16}
-            dim="referrer"
-            selected={filters.referrer?.values ?? []}
-            not={filters.referrer?.not ?? false}
-            onSelect={toggleValue}
-            icon={(k) => <ReferrerIcon domain={k} />}
-          />
-          <div className="xl:col-span-2">
+          <div className="md:col-span-2">
             <Pages
               rows={overview?.paths ?? []}
               total={overview?.panelTotals?.path ?? 0}
