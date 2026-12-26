@@ -22,7 +22,6 @@
 
 Device marks sourced from Microsoft Fluent Emoji (Flat):
 https://github.com/microsoft/fluentui-emoji
-- mobile.svg = assets/Mobile phone/Flat/mobile_phone_flat.svg
 - laptop.svg = assets/Laptop/Flat/laptop_flat.svg
 - desktop.svg = assets/Desktop computer/Flat/desktop_computer_flat.svg
-tablet.svg is a custom icon drawn in the same palette/style.
+mobile.svg and tablet.svg are custom icons drawn in the same palette/style.

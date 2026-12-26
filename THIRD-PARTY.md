@@ -102,10 +102,10 @@ See `web/src/assets/os/LICENSE`.
 
 ### Device marks
 
-Mobile, laptop, and desktop device marks come from
+Laptop and desktop device marks come from
 [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (Flat
-style), copyright Microsoft Corporation, under the MIT license. The tablet mark
-is a custom icon drawn in the same palette. See
+style), copyright Microsoft Corporation, under the MIT license. Mobile and
+tablet marks are custom icons drawn in the same palette. See
 `web/src/assets/device/LICENSE`.
 
 ### Referrer marks
