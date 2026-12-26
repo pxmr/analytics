@@ -16,7 +16,7 @@ import { OsIcon } from "./os";
 import { osLabel } from "./os-data";
 import { ReferrerIcon } from "./referrers";
 
-const LIMIT = 25;
+const LIMIT = 100;
 
 function formatTs(ms: number) {
   return new Date(ms).toLocaleString("en-GB", {
