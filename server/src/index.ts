@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -49,6 +50,7 @@ function memo<T>(key: string, fn: () => T): T {
 }
 
 const app = new Hono();
+app.use(compress());
 
 app.get("/api/meta", (c) =>
   c.json(

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronRight, Route, Workflow } from "lucide-react";
 import { colorOf, fmt, type AudienceVisits, type VisitPath } from "./api";
 import { CardHeader } from "./CardHeader";
@@ -289,14 +289,39 @@ export function VisitsFlow({
   onSelectReferrer: (source: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const [scrollTop, setScrollTop] = useState(0);
+  const scrollFrame = useRef<number | null>(null);
   const flow = useMemo(() => (data ? buildFlow(data, showAll) : null), [data, showAll]);
+  const batchedLinks = useMemo(() => {
+    if (!flow || !showAll) return null;
+    const buckets = new Map<number, string[]>();
+    for (const link of flow.links) {
+      const width = Math.max(1, Math.round(link.width));
+      const bucket = buckets.get(width);
+      if (bucket) bucket.push(link.d);
+      else buckets.set(width, [link.d]);
+    }
+    return [...buckets.entries()].map(([width, parts]) => ({
+      width,
+      d: parts.join(" "),
+    }));
+  }, [flow, showAll]);
   if (!data || !flow) return null;
+
+  const viewTop = showAll ? Math.max(0, scrollTop - 200) : -Infinity;
+  const viewBottom = showAll ? scrollTop + 900 : Infinity;
+  const visibleNodes = showAll
+    ? flow.nodes.filter((node) => node.y + node.h >= viewTop && node.y <= viewBottom)
+    : flow.nodes;
 
   return (
     <div className="mb-4 flex flex-col">
       <CardHeader icon={Workflow} title="visit flow">
         <button
-          onClick={() => setShowAll((v) => !v)}
+          onClick={() => {
+            setShowAll((v) => !v);
+            setScrollTop(0);
+          }}
           className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
         >
           {showAll ? "collapse" : "show all"}
@@ -307,6 +332,18 @@ export function VisitsFlow({
           className={`px-2 pt-2 pb-2 ${
             showAll ? "max-h-[620px] overflow-auto" : "overflow-x-auto"
           }`}
+          onScroll={
+            showAll
+              ? (e) => {
+                  const top = e.currentTarget.scrollTop;
+                  if (scrollFrame.current !== null) return;
+                  scrollFrame.current = requestAnimationFrame(() => {
+                    scrollFrame.current = null;
+                    setScrollTop(top);
+                  });
+                }
+              : undefined
+          }
         >
           <div className="relative" style={{ width: flow.width, height: flow.height }}>
             <svg
@@ -316,30 +353,38 @@ export function VisitsFlow({
               viewBox={`0 0 ${flow.width} ${flow.height}`}
               aria-hidden="true"
             >
-              {flow.links.map((link) => (
-                <path
-                  key={link.id}
-                  d={link.d}
-                  fill="none"
-                  stroke={link.color}
-                  strokeOpacity={showAll ? 0.1 : 0.22}
-                  strokeWidth={link.width}
-                />
-              ))}
+              {batchedLinks
+                ? batchedLinks.map((link) => (
+                    <path
+                      key={link.width}
+                      d={link.d}
+                      fill="none"
+                      stroke="#7dd3fc"
+                      strokeOpacity={0.12}
+                      strokeWidth={link.width}
+                    />
+                  ))
+                : flow.links.map((link) => (
+                    <path
+                      key={link.id}
+                      d={link.d}
+                      fill="none"
+                      stroke={link.color}
+                      strokeOpacity={0.22}
+                      strokeWidth={link.width}
+                    />
+                  ))}
             </svg>
-            {flow.nodes.map((node) => {
+            {visibleNodes.map((node) => {
               const style = {
                 left: node.x,
                 top: node.y,
                 width: NODE_W,
                 height: node.h,
+                borderLeft: `2px solid ${node.color}`,
               };
               const inner = (
                 <>
-                  <span
-                    className="absolute inset-y-0 left-0 w-[2px]"
-                    style={{ background: node.color }}
-                  />
                   {node.column === 0 && !node.other && (
                     <span className="flex h-4 w-4 shrink-0 items-center justify-center">
                       <ReferrerIcon domain={node.key} size={13} />
