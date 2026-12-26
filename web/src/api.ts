@@ -59,6 +59,7 @@ export type AudienceSeries = SeriesData & {
 
 export type VisitPath = {
   paths: string[];
+  queries: (string | null)[];
   count: number;
   views: number;
 };

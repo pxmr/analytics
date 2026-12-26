@@ -58,7 +58,8 @@ import is a snapshot for iterating on the view, not a second tracker.
   a page filters by page. **show all** switches to searchable per-step lists of
   every page (no `other` bucket; links hidden at that scale). The top journeys
   table lists exact visit sequences with visit and pageview counts and can
-  expand to every journey with search.
+  expand to every journey with search. Journey steps include their query string
+  when present, so `/devices` and `/devices?q=...` stay distinct.
 - Referrer attribution is visit-level: the landing action's referrer is copied
   to every action in the visit as `entry_referrer`, so selecting a referrer
   includes the whole visit. The referrer panel counts visits.

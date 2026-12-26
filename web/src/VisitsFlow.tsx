@@ -531,8 +531,18 @@ function TopJourneys({
   const [query, setQuery] = useState("");
   const compact = paths.slice(0, 12);
   const q = query.trim().toLowerCase();
+  const fullPath = (page: string, query: string | null | undefined) =>
+    query ? `${page}?${query}` : page;
   const all = expanded
-    ? paths.filter((p) => !q || p.paths.join(" ").toLowerCase().includes(q))
+    ? paths.filter(
+        (p) =>
+          !q ||
+          p.paths
+            .map((page, j) => fullPath(page, p.queries?.[j]))
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+      )
     : compact;
   const max = Math.max(1, ...compact.map((p) => p.count));
   const canExpand = pathCount > compact.length;
@@ -576,7 +586,7 @@ function TopJourneys({
           )}
           {all.map((path, i) => (
             <div
-              key={`${path.paths.join("\u0000")}:${i}`}
+              key={`${path.paths.join("\u0000")}:${(path.queries ?? []).join("\u0000")}:${i}`}
               className="relative flex items-center gap-2 border-b border-line/50 py-[5px] last:border-0"
             >
               <div
@@ -584,25 +594,28 @@ function TopJourneys({
                 style={{ width: `${Math.max(1, (path.count / max) * 100)}%` }}
               />
               <div className="relative z-10 flex min-w-0 flex-1 flex-wrap items-center gap-1 font-mono text-[12px]">
-                {path.paths.map((page, j) => (
-                  <span key={`${page}:${j}`} className="flex items-center gap-1">
-                    {j > 0 && (
-                      <ChevronRight
-                        size={12}
-                        strokeWidth={1.75}
-                        className="shrink-0 text-faint"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <button
-                      onClick={() => onSelectPage(page)}
-                      title={`filter page: ${page}`}
-                      className="max-w-[360px] truncate rounded px-0.5 text-left text-fg/90 hover:bg-panel-2 hover:text-accent"
-                    >
-                      {page || "(unknown)"}
-                    </button>
-                  </span>
-                ))}
+                {path.paths.map((page, j) => {
+                  const label = fullPath(page || "(unknown)", path.queries?.[j]);
+                  return (
+                    <span key={`${page}:${j}`} className="flex items-center gap-1">
+                      {j > 0 && (
+                        <ChevronRight
+                          size={12}
+                          strokeWidth={1.75}
+                          className="shrink-0 text-faint"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <button
+                        onClick={() => onSelectPage(page)}
+                        title={`${label} · filter page: ${page}`}
+                        className="max-w-[360px] truncate rounded px-0.5 text-left text-fg/90 hover:bg-panel-2 hover:text-accent"
+                      >
+                        {label}
+                      </button>
+                    </span>
+                  );
+                })}
               </div>
               <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
                 {fmt(path.count)}

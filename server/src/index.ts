@@ -211,7 +211,7 @@ app.get("/api/audience/visits", (c) => {
 
   const body = memo(`visits:${scope}:${key}:${from}:${to}`, () => {
     const rows = q(
-      `select visit_id, path, referrer_domain, ${
+      `select visit_id, path, query, referrer_domain, ${
         VIEW_COLUMNS.has("entry_referrer") ? "entry_referrer" : "null as entry_referrer"
       }
          from view
@@ -222,7 +222,10 @@ app.get("/api/audience/visits", (c) => {
       ...params,
     );
 
-    const visits = new Map<string, { source: string; paths: string[] }>();
+    const visits = new Map<
+      string,
+      { source: string; steps: { path: string; query: string | null }[] }
+    >();
     for (const row of rows) {
       const id = String(row.visit_id);
       let visit = visits.get(id);
@@ -231,26 +234,32 @@ app.get("/api/audience/visits", (c) => {
           typeof row.entry_referrer === "string" ? row.entry_referrer : "";
         const domain =
           entry || (typeof row.referrer_domain === "string" ? row.referrer_domain : "");
-        visit = { source: domain || "(direct)", paths: [] };
+        visit = { source: domain || "(direct)", steps: [] };
         visits.set(id, visit);
       }
-      visit.paths.push(String(row.path ?? ""));
+      const query = row.query == null ? "" : String(row.query);
+      visit.steps.push({ path: String(row.path ?? ""), query: query || null });
     }
 
     const sourceCounts = new Map<string, number>();
     const entryCounts = new Map<string, { source: string; target: string; count: number }>();
-    const pathCounts = new Map<string, { paths: string[]; count: number }>();
+    const pathCounts = new Map<
+      string,
+      { paths: string[]; queries: (string | null)[]; count: number }
+    >();
     for (const visit of visits.values()) {
       sourceCounts.set(visit.source, (sourceCounts.get(visit.source) ?? 0) + 1);
-      const target = visit.paths[0] ?? "";
+      const target = visit.steps[0]?.path ?? "";
       const entryKey = JSON.stringify([visit.source, target]);
       const entry = entryCounts.get(entryKey);
       if (entry) entry.count++;
       else entryCounts.set(entryKey, { source: visit.source, target, count: 1 });
-      const pathKey = JSON.stringify(visit.paths);
+      const paths = visit.steps.map((step) => step.path);
+      const queries = visit.steps.map((step) => step.query);
+      const pathKey = JSON.stringify(visit.steps.map((step) => [step.path, step.query ?? ""]));
       const existing = pathCounts.get(pathKey);
       if (existing) existing.count++;
-      else pathCounts.set(pathKey, { paths: visit.paths, count: 1 });
+      else pathCounts.set(pathKey, { paths, queries, count: 1 });
     }
 
     return {
@@ -273,7 +282,8 @@ app.get("/api/audience/visits", (c) => {
           (a, b) =>
             b.count - a.count ||
             b.paths.length - a.paths.length ||
-            a.paths.join("\u0000").localeCompare(b.paths.join("\u0000")),
+            a.paths.join("\u0000").localeCompare(b.paths.join("\u0000")) ||
+            a.queries.join("\u0000").localeCompare(b.queries.join("\u0000")),
         ),
     };
   });
