@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { colorOf, fmt, type AudienceVisits, type VisitPath } from "./api";
+import { ReferrerIcon } from "./referrers";
 
 const FLOW_STEPS = 5;
 const TOP_NODES = 6;
@@ -331,9 +332,14 @@ export function VisitsFlow({
                   width={NODE_W - 13}
                   height={node.h}
                 >
-                  <div className="flex h-full items-center justify-between gap-1 overflow-hidden font-mono text-[11px]">
+                  <div className="flex h-full items-center gap-1 overflow-hidden font-mono text-[11px]">
+                    {node.column === 0 && !node.other && (
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                        <ReferrerIcon domain={node.key} size={13} />
+                      </span>
+                    )}
                     <span
-                      className={`min-w-0 truncate ${node.other ? "text-faint" : "text-fg/90"}`}
+                      className={`min-w-0 flex-1 truncate ${node.other ? "text-faint" : "text-fg/90"}`}
                     >
                       {node.label}
                     </span>
