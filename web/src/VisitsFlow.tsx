@@ -570,8 +570,8 @@ function TopJourneys({
           className={`flex items-center gap-2 border-b border-line pb-1 font-mono text-[10px] tracking-widest text-faint uppercase ${expanded ? "sticky top-0 bg-panel" : ""}`}
         >
           <span className="min-w-0 flex-1">path</span>
-          <span className="w-14 text-right">visits</span>
-          <span className="w-14 text-right">pageviews</span>
+          <span className="w-20 text-right">visits</span>
+          <span className="w-24 text-right">pageviews</span>
         </div>
         <div className={expanded ? "max-h-[360px] overflow-y-auto" : ""}>
           {all.length === 0 && (
@@ -610,11 +610,11 @@ function TopJourneys({
                   );
                 })}
               </div>
-              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
-                {fmt(path.count)}
+              <span className="relative z-10 w-20 shrink-0 text-right font-mono text-[12px] whitespace-nowrap text-fg/80">
+                {fmt(path.count)} {path.count === 1 ? "visit" : "visits"}
               </span>
-              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-faint">
-                {fmt(path.views)}
+              <span className="relative z-10 w-24 shrink-0 text-right font-mono text-[12px] whitespace-nowrap text-faint">
+                {fmt(path.views)} {path.views === 1 ? "pageview" : "pageviews"}
               </span>
             </div>
           ))}
