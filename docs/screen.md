@@ -64,9 +64,9 @@ import is a snapshot for iterating on the view, not a second tracker.
 - Panels: device, browser, OS, country, screen, language, and pages with their
   titles.
 - The **sessions** card is the first visitor panel and spans the full row. It
-  is a 12px aligned table with columns for last seen, visits, pages, browser,
-  OS, device, screen, country, language, and latest referrer (metadata with
-  icons). It is paginated.
+  is a 12px aligned table with columns for visits, pages, browser, OS, device,
+  screen, country, language, and latest referrer (metadata with icons). It is
+  paginated.
 - Panels show their top values; **show all** expands a panel into a scrollable
   list of every value. Pages also has a path/title filter.
 - Session depth is counted once per session over the snapshot, so it stays
