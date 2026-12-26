@@ -302,7 +302,7 @@ export function Audience({
             <button
               key={p.id}
               onClick={() => onPreset(p.id)}
-              className={`rounded px-1.5 py-0.5 transition-colors ${
+              className={`rounded px-1.5 py-0.5  ${
                 preset === p.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
               }`}
             >
@@ -312,7 +312,7 @@ export function Audience({
           {hasAll && (
             <button
               onClick={() => onPreset("all")}
-              className={`rounded px-1.5 py-0.5 transition-colors ${
+              className={`rounded px-1.5 py-0.5  ${
                 preset === "all" ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
               }`}
             >
@@ -328,7 +328,7 @@ export function Audience({
             <span className="pl-2">
               <button
                 onClick={() => setStacked((v) => !v)}
-                className={`rounded px-2 py-0.5 transition-colors ${
+                className={`rounded px-2 py-0.5  ${
                   stacked ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
                 }`}
               >
@@ -352,7 +352,7 @@ export function Audience({
           <button
             key={g.id}
             onClick={() => setGroup(g.id)}
-            className={`flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[13px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[13px] whitespace-nowrap  ${
               group === g.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
             }`}
           >
@@ -428,7 +428,7 @@ export function Audience({
                   : "show series"
                 : undefined
             }
-            className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded border px-2 py-1 font-mono text-[13px] transition-colors ${
+            className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded border px-2 py-1 font-mono text-[13px]  ${
               group === "none"
                 ? selected
                   ? "border-line-2 bg-panel-2 text-fg"
@@ -507,7 +507,7 @@ export function Audience({
         {hasFilters && (
           <button
             onClick={clearFilters}
-            className="shrink-0 px-1 py-1 text-faint transition-colors hover:text-fg"
+            className="shrink-0 px-1 py-1 text-faint  hover:text-fg"
           >
             clear filters
           </button>
@@ -658,7 +658,7 @@ function FilterChip({
         onClick={() => onTogglePolarity(dim)}
         title={filter.not ? "switch to include" : "switch to exclude"}
         aria-label={filter.not ? `include ${dim}` : `exclude ${dim}`}
-        className={`rounded px-1 py-0.5 transition-colors ${
+        className={`rounded px-1 py-0.5  ${
           filter.not
             ? "text-fg hover:bg-panel-2"
             : "text-accent/70 hover:bg-panel-2 hover:text-accent"
@@ -672,7 +672,7 @@ function FilterChip({
           <button
             onClick={() => onToggleValue(dim, value)}
             title={`remove filter: ${dim} ${filter.not ? "≠" : "="} ${value}`}
-            className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
+            className={`flex items-center gap-1 rounded px-1.5 py-0.5  ${
               filter.not
                 ? "border border-line bg-panel-2 text-fg/80 hover:bg-line"
                 : "bg-accent/15 text-accent hover:bg-accent/25"
@@ -781,7 +781,7 @@ function Panel({
           <button
             onClick={() => setExpanded((v) => !v)}
             title={`${title}${size != null ? ` · ${size} values` : ""}`}
-            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
+            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
@@ -879,7 +879,7 @@ function Pages({
           <button
             onClick={() => setExpanded((v) => !v)}
             title={`pages${size != null ? ` · ${size} values` : ""}`}
-            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
+            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>

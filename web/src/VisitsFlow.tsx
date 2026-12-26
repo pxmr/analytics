@@ -322,7 +322,7 @@ export function VisitsFlow({
             setShowAll((v) => !v);
             setScrollTop(0);
           }}
-          className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
+          className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
         >
           {showAll ? "collapse" : "show all"}
         </button>
@@ -470,7 +470,7 @@ function TopJourneys({
         {canExpand && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
+            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint  hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
