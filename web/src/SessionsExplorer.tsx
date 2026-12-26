@@ -117,7 +117,7 @@ export function SessionsExplorer({
     const current = filters[dim];
     const active = current?.values.includes(value) ?? false;
     const dimmed = !!current?.values.length && !active && !current?.not;
-    return `min-w-0 w-full overflow-hidden py-1.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+    return `flex h-full min-w-0 w-full items-center overflow-hidden text-left hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${
       dimmed ? "opacity-40" : ""
     }`;
   };
@@ -139,18 +139,18 @@ export function SessionsExplorer({
         {sessions.map((session) => (
           <div
             key={session.session}
-            className={`grid ${GRID_COLS} items-center gap-x-2 border-b border-line/50 px-3 font-mono text-[12px] text-fg/80 last:border-0 hover:bg-panel-2`}
+            className={`grid ${GRID_COLS} h-[30px] items-center gap-x-2 border-b border-line/50 px-3 font-mono text-[12px] text-fg/80 last:border-0`}
           >
             <span
-              className="py-1.5 whitespace-nowrap text-muted"
+              className="flex h-full items-center whitespace-nowrap text-muted"
               title={formatFullTs(session.last_ts)}
             >
               {formatSeen(session.last_ts)}
             </span>
-            <span className="py-1.5 text-right whitespace-nowrap">
+            <span className="flex h-full items-center justify-end whitespace-nowrap">
               {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
             </span>
-            <span className="py-1.5 text-right whitespace-nowrap">
+            <span className="flex h-full items-center justify-end whitespace-nowrap">
               {fmt(session.pageviews)} {session.pageviews === 1 ? "page" : "pages"}
             </span>
             <button
