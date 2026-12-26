@@ -60,6 +60,17 @@ type Props = {
   onReset: () => void;
 };
 
+function fmtDuration(ms: number) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  if (total < 60) return `${total}s`;
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (minutes < 60) return seconds ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours}h ${rest}m` : `${hours}h`;
+}
+
 export function Audience({
   from,
   to,
@@ -310,14 +321,18 @@ export function Audience({
       </div>
 
       <div className="grid grid-cols-2 gap-px border-b border-line bg-line md:grid-cols-5">
-        <Kpi label="pageviews" value={fmt(t?.views ?? 0)} />
-        <Kpi label="sessions" value={fmt(t?.sessions ?? 0)} hint="distinct visitors" />
+        <Kpi label="visitors" value={fmt(t?.sessions ?? 0)} hint="distinct sessions" />
         <Kpi label="visits" value={fmt(t?.visits ?? 0)} hint="distinct visit ids" />
-        <Kpi label="pages / session" value={(t?.pagesPerSession ?? 0).toFixed(2)} />
+        <Kpi label="views" value={fmt(t?.views ?? 0)} hint="pageviews" />
         <Kpi
-          label="bounce"
+          label="bounce rate"
           value={pct(t?.bounces ?? 0, t?.sessions ?? 0)}
           hint={fmt(t?.bounces ?? 0) + " single-page sessions"}
+        />
+        <Kpi
+          label="visit duration"
+          value={fmtDuration(t?.visitDuration ?? 0)}
+          hint="average per visit"
         />
       </div>
 

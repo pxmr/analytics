@@ -477,6 +477,18 @@ app.get("/api/audience/overview", (c) => {
     )[0];
 
     const sessions = Number(totals.sessions) || 0;
+    const visitDuration = Number(
+      q(
+        `select coalesce(avg(duration), 0) as n from (
+           select max(ts_ms) - min(ts_ms) as duration
+             from view where ts_ms >= ? and ts_ms <= ?${all.sql} and visit_id is not null
+            group by visit_id
+         )`,
+        from,
+        to,
+        ...all.params,
+      )[0].n,
+    );
     // Depth is a stored session attribute, so a depth filter means the same
     // thing everywhere. A bounce is a session with a depth of one.
     const bounces = Number(
@@ -600,6 +612,7 @@ app.get("/api/audience/overview", (c) => {
         visits: Number(totals.visits),
         bounces,
         pagesPerSession: sessions ? Number(totals.views) / sessions : 0,
+        visitDuration,
       },
       paths,
       panelTotals,

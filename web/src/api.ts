@@ -19,7 +19,14 @@ export type AudienceOverview = {
   to: number;
   interval: string;
   step: number;
-  totals: { views: number; sessions: number; visits: number; bounces: number; pagesPerSession: number };
+  totals: {
+    views: number;
+    sessions: number;
+    visits: number;
+    bounces: number;
+    pagesPerSession: number;
+    visitDuration: number;
+  };
   paths: (CountRow & { title: string | null })[];
   panelTotals: Record<string, number>;
   panelSizes: Record<string, number>;
