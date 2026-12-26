@@ -49,11 +49,6 @@ type Flow = {
   continues: number;
 };
 
-type AllColumns = {
-  headers: string[];
-  columns: ColumnNode[][];
-};
-
 /** Give every visible node a fair share of the column height, with a floor
  *  so one-visit nodes remain readable. */
 function layoutHeights(
@@ -86,10 +81,6 @@ function layoutHeights(
   return heights;
 }
 
-function flowedHeaders() {
-  return ["entry source", ...Array.from({ length: FLOW_STEPS }, (_, i) => `page ${i + 1}`)];
-}
-
 function collectColumns(data: AudienceVisits) {
   const columns = FLOW_STEPS + 1;
   const counts: Map<string, ColumnEntry>[] = Array.from(
@@ -115,13 +106,13 @@ function collectColumns(data: AudienceVisits) {
   return counts;
 }
 
-function buildFlow(data: AudienceVisits): Flow {
+function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
   const counts = collectColumns(data);
   const visible: Set<string>[] = counts.map((column) => {
     const sorted = [...column.entries()].sort(
       (a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]),
     );
-    return new Set(sorted.slice(0, TOP_NODES).map(([key]) => key));
+    return new Set(sorted.slice(0, showAll ? Infinity : TOP_NODES).map(([key]) => key));
   });
   const visibleKey = (column: number, key: string) =>
     visible[column].has(key) ? key : OTHER;
@@ -185,12 +176,15 @@ function buildFlow(data: AudienceVisits): Flow {
       );
     });
     const values = keys.map((key) => aggregate[column].get(key)!);
-    const heights = layoutHeights(
-      values.map((v) => v.count),
-      FLOW_HEIGHT,
-      NODE_GAP,
-      MIN_NODE_H,
-    );
+    const nodeGap = showAll ? 2 : NODE_GAP;
+    const heights = showAll
+      ? values.map(() => 16)
+      : layoutHeights(
+          values.map((v) => v.count),
+          FLOW_HEIGHT,
+          NODE_GAP,
+          MIN_NODE_H,
+        );
     let y = HEADER;
     keys.forEach((key, i) => {
       const value = values[i];
@@ -216,7 +210,7 @@ function buildFlow(data: AudienceVisits): Flow {
       };
       nodes.push(node);
       positions.set(id, node);
-      y += heights[i] + NODE_GAP;
+      y += heights[i] + nodeGap;
     });
   }
 
@@ -285,22 +279,6 @@ function buildFlow(data: AudienceVisits): Flow {
   return { nodes, links, width, height, continues };
 }
 
-function buildAllColumns(data: AudienceVisits): AllColumns {
-  const counts = collectColumns(data);
-  const columns = counts.map((column) =>
-    [...column.entries()]
-      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
-      .map(([key, value]) => ({
-        key,
-        label: key || "(unknown)",
-        count: value.count,
-        exits: value.exits,
-        continues: value.continues,
-      })),
-  );
-  return { headers: flowedHeaders(), columns };
-}
-
 export function VisitsFlow({
   data,
   onSelectPage,
@@ -311,197 +289,116 @@ export function VisitsFlow({
   onSelectReferrer: (source: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
-  const [query, setQuery] = useState("");
-  const flow = useMemo(() => (data ? buildFlow(data) : null), [data]);
-  const all = useMemo(() => (data ? buildAllColumns(data) : null), [data]);
-  if (!data || !flow || !all) return null;
-
-  const continues = data.paths
-    .filter((p) => p.paths.length > FLOW_STEPS)
-    .reduce((sum, p) => sum + p.count, 0);
-  const q = query.trim().toLowerCase();
-  const matches = (node: ColumnNode) =>
-    !q || node.key.toLowerCase().includes(q) || node.label.toLowerCase().includes(q);
-
-  const selectNode = (column: number, key: string) =>
-    column === 0 ? onSelectReferrer(key) : onSelectPage(key);
+  const flow = useMemo(() => (data ? buildFlow(data, showAll) : null), [data, showAll]);
+  if (!data || !flow) return null;
 
   return (
-    <div className="mb-4 space-y-4">
-      <div className="flex flex-col">
-        <CardHeader icon={Workflow} title="visit flow">
-          <button
-            onClick={() => setShowAll((v) => !v)}
-            className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
-          >
-            {showAll ? "collapse" : "show all"}
-          </button>
-        </CardHeader>
-        <section className="rounded border border-line bg-panel">
-        {showAll ? (
-          <div className="px-3 py-2">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="filter pages"
-              className="mb-2 w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[12px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
-            />
-            <div className="overflow-x-auto">
-              <div className="flex min-w-max gap-4">
-                {all.headers.map((header, ci) => {
-                  const nodes = all.columns[ci].filter(matches);
-                  const total = all.columns[ci].reduce((sum, n) => sum + n.count, 0);
-                  return (
-                    <div key={header} className="w-[180px] shrink-0">
-                      <div className="mb-1 flex items-baseline justify-between font-mono text-[10px] tracking-widest text-faint uppercase">
-                        <span>{header}</span>
-                        <span>{fmt(total)}</span>
-                      </div>
-                      <div className="max-h-[420px] overflow-y-auto rounded border border-line bg-ink/40">
-                        {nodes.length === 0 && (
-                          <p className="py-4 text-center font-mono text-[11px] text-faint">
-                            no pages
-                          </p>
-                        )}
-                        {nodes.map((node) => (
-                          <button
-                            key={node.key}
-                            type="button"
-                            onClick={() => selectNode(ci, node.key)}
-                            title={`${node.key} · ${fmt(node.count)} visits${
-                              node.exits ? ` · ${fmt(node.exits)} exits` : ""
-                            }${
-                              node.continues ? ` · ${fmt(node.continues)} continue` : ""
-                            }${ci === 0 ? " · filter referrer" : " · filter page"}`}
-                            className="flex w-full items-center gap-1.5 border-b border-line/50 px-2 py-[5px] text-left font-mono text-[11px] last:border-0 hover:bg-panel-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-                          >
-                            {ci === 0 && (
-                              <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                                <ReferrerIcon domain={node.key} size={13} />
-                              </span>
-                            )}
-                            <span className="min-w-0 flex-1 truncate text-fg/90">
-                              {node.label}
-                            </span>
-                            <span className="shrink-0 text-faint">{fmt(node.count)}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="overflow-x-auto px-2 pt-2 pb-2">
-              <div
-                className="relative"
-                style={{ width: flow.width, height: flow.height }}
-              >
-                <svg
-                  className="pointer-events-none absolute inset-0"
-                  width={flow.width}
-                  height={flow.height}
-                  viewBox={`0 0 ${flow.width} ${flow.height}`}
-                  aria-hidden="true"
+    <div className="mb-4 flex flex-col">
+      <CardHeader icon={Workflow} title="visit flow">
+        <button
+          onClick={() => setShowAll((v) => !v)}
+          className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+        >
+          {showAll ? "collapse" : "show all"}
+        </button>
+      </CardHeader>
+      <section className="rounded border border-line bg-panel">
+        <div
+          className={`px-2 pt-2 pb-2 ${
+            showAll ? "max-h-[620px] overflow-auto" : "overflow-x-auto"
+          }`}
+        >
+          <div className="relative" style={{ width: flow.width, height: flow.height }}>
+            <svg
+              className="pointer-events-none absolute inset-0"
+              width={flow.width}
+              height={flow.height}
+              viewBox={`0 0 ${flow.width} ${flow.height}`}
+              aria-hidden="true"
+            >
+              {flow.links.map((link) => (
+                <path
+                  key={link.id}
+                  d={link.d}
+                  fill="none"
+                  stroke={link.color}
+                  strokeOpacity={showAll ? 0.1 : 0.22}
+                  strokeWidth={link.width}
+                />
+              ))}
+            </svg>
+            {flow.nodes.map((node) => {
+              const style = {
+                left: node.x,
+                top: node.y,
+                width: NODE_W,
+                height: node.h,
+              };
+              const inner = (
+                <>
+                  <span
+                    className="absolute inset-y-0 left-0 w-[2px]"
+                    style={{ background: node.color }}
+                  />
+                  {node.column === 0 && !node.other && (
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                      <ReferrerIcon domain={node.key} size={13} />
+                    </span>
+                  )}
+                  <span
+                    className={`min-w-0 flex-1 truncate ${
+                      node.other ? "text-faint" : "text-fg/90"
+                    }`}
+                  >
+                    {node.label}
+                  </span>
+                  <span className="shrink-0 text-faint">{fmt(node.count)}</span>
+                </>
+              );
+              const className =
+                "flex items-center gap-1 overflow-hidden rounded-[2px] border border-line-2 bg-panel-2 px-2 text-left font-mono text-[11px] leading-none";
+              const detail = `${node.label} · ${fmt(node.count)} visits${
+                node.exits ? ` · ${fmt(node.exits)} exits` : ""
+              }${node.continues ? ` · ${fmt(node.continues)} continue` : ""}${
+                node.other
+                  ? ""
+                  : node.column === 0
+                    ? " · filter referrer"
+                    : " · filter page"
+              }`;
+              return node.other ? (
+                <div
+                  key={node.id}
+                  className={`${className} absolute`}
+                  style={style}
+                  title={detail}
                 >
-                  {flow.links.map((link) => (
-                    <path
-                      key={link.id}
-                      d={link.d}
-                      fill="none"
-                      stroke={link.color}
-                      strokeOpacity={0.22}
-                      strokeWidth={link.width}
-                    />
-                  ))}
-                </svg>
-                {flow.nodes.map((node) => {
-                  const style = {
-                    left: node.x,
-                    top: node.y,
-                    width: NODE_W,
-                    height: node.h,
-                  };
-                  const inner = (
-                    <>
-                      <span
-                        className="absolute inset-y-0 left-0 w-[2px]"
-                        style={{ background: node.color }}
-                      />
-                      {node.column === 0 && !node.other && (
-                        <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                          <ReferrerIcon domain={node.key} size={13} />
-                        </span>
-                      )}
-                      <span
-                        className={`min-w-0 flex-1 truncate ${
-                          node.other ? "text-faint" : "text-fg/90"
-                        }`}
-                      >
-                        {node.label}
-                      </span>
-                      <span className="shrink-0 text-faint">{fmt(node.count)}</span>
-                    </>
-                  );
-                  const className =
-                    "flex items-center gap-1 overflow-hidden rounded-[2px] border border-line-2 bg-panel-2 px-2 text-left font-mono text-[11px] leading-none";
-                  const detail = `${node.label} · ${fmt(node.count)} visits${
-                    node.exits ? ` · ${fmt(node.exits)} exits` : ""
-                  }${node.continues ? ` · ${fmt(node.continues)} continue` : ""}${
-                    node.other
-                      ? ""
-                      : node.column === 0
-                        ? " · filter referrer"
-                        : " · filter page"
-                  }`;
-                  return node.other ? (
-                    <div
-                      key={node.id}
-                      className={`${className} absolute`}
-                      style={style}
-                      title={detail}
-                    >
-                      {inner}
-                    </div>
-                  ) : (
-                    <button
-                      key={node.id}
-                      type="button"
-                      className={`${className} absolute hover:bg-line focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent`}
-                      style={style}
-                      title={detail}
-                      onClick={() =>
-                        node.column === 0
-                          ? onSelectReferrer(node.key)
-                          : onSelectPage(node.key)
-                      }
-                    >
-                      {inner}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        )}
-        </section>
-        <div className="px-[13px] pt-1.5 font-mono text-[11px] text-faint">
-          {showAll
-            ? `all pages per step · links hidden when showing all${
-                continues ? ` · ${fmt(continues)} visits continue beyond page ${FLOW_STEPS}` : ""
-              }`
-            : `top ${TOP_NODES} pages per step + other${
-                flow.continues
-                  ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
-                  : ""
-              }`}
+                  {inner}
+                </div>
+              ) : (
+                <button
+                  key={node.id}
+                  type="button"
+                  className={`${className} absolute hover:bg-line focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent`}
+                  style={style}
+                  title={detail}
+                  onClick={() =>
+                    node.column === 0 ? onSelectReferrer(node.key) : onSelectPage(node.key)
+                  }
+                >
+                  {inner}
+                </button>
+              );
+            })}
+          </div>
         </div>
+      </section>
+      <div className="px-[13px] pt-1.5 font-mono text-[11px] text-faint">
+        {showAll ? `all pages per step` : `top ${TOP_NODES} pages per step + other`}
+        {flow.continues
+          ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
+          : ""}
       </div>
-      <TopJourneys paths={data.paths} pathCount={data.pathCount} onSelectPage={onSelectPage} />
     </div>
   );
 }

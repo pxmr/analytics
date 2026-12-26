@@ -55,8 +55,8 @@ import is a snapshot for iterating on the view, not a second tracker.
 - The visit flow starts at the entry source, then shows the first five page
   steps (top six nodes per step plus an explicit `other` node). Links are
   weighted by visits; clicking a source filters by entry referrer and clicking
-  a page filters by page. **show all** switches to searchable per-step lists of
-  every page (no `other` bucket; links hidden at that scale). The top journeys
+  a page filters by page. **show all** expands every page node in the same
+  flow (no `other` bucket) inside a scrollable flow area. The top journeys
   table lists exact visit sequences with visit and pageview counts and can
   expand to every journey with search. Journey steps include their query string
   when present, so `/devices` and `/devices?q=...` stay distinct.
