@@ -8,6 +8,7 @@ import {
   type AudienceOverview,
   type AudiencePanel,
   type AudienceSeries,
+  type AudienceVisits,
   type CountRow,
   type Filter,
   type Filters,
@@ -28,6 +29,7 @@ import { countryLabel } from "./countries";
 import { languageLabel } from "./languages";
 import { ReferrerIcon } from "./referrers";
 import { Chart } from "./Chart";
+import { VisitsFlow } from "./VisitsFlow";
 import { PRESETS, type PresetId } from "./time";
 
 const GROUPS: { id: AudienceGroup; label: string }[] = [
@@ -78,6 +80,7 @@ export function Audience({
 }: Props) {
   const [overview, setOverview] = useState<AudienceOverview | null>(null);
   const [series, setSeries] = useState<AudienceSeries | null>(null);
+  const [visits, setVisits] = useState<AudienceVisits | null>(null);
   const [filters, setFilters] = useState<Filters>({});
   const [op, setOp] = useState<IncludeOp>("and");
   const [group, setGroup] = useState<AudienceGroup>("service");
@@ -109,6 +112,16 @@ export function Audience({
     // filters is serialised: its identity changes on every toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [from, to, group, filtersKey, op]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    api
+      .audienceVisits(from, to, filters, op, ac.signal)
+      .then(setVisits)
+      .catch(() => {});
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, to, filtersKey, op]);
 
   /** A panel or legend click selects a value. The dimension's polarity decides
    *  whether that selection includes or excludes it. */
@@ -575,6 +588,7 @@ export function Audience({
             action-driven
           </span>
         </h2>
+        <VisitsFlow data={visits} onSelectPage={(path) => toggleValue("path", path)} />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <Panel
             title="referrer"

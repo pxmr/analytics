@@ -50,6 +50,22 @@ export type AudienceSeries = SeriesData & {
   step: number;
 };
 
+export type VisitPath = {
+  paths: string[];
+  count: number;
+  views: number;
+};
+
+export type AudienceVisits = {
+  from: number;
+  to: number;
+  visits: number;
+  pathCount: number;
+  sources: CountRow[];
+  entries: { source: string; target: string; count: number }[];
+  paths: VisitPath[];
+};
+
 export type Filter = { values: string[]; not: boolean };
 export type Filters = Record<string, Filter>;
 export type IncludeOp = "and" | "or";
@@ -124,6 +140,17 @@ export const api = {
   ) =>
     get<AudienceSeries>(
       `/api/audience/series?${qs(from, to)}&group=${group}${fqs2(filters)}&op=${op}`,
+      signal,
+    ),
+  audienceVisits: (
+    from: number,
+    to: number,
+    filters: Filters,
+    op: IncludeOp,
+    signal?: AbortSignal,
+  ) =>
+    get<AudienceVisits>(
+      `/api/audience/visits?${qs(from, to)}${fqs2(filters)}&op=${op}`,
       signal,
     ),
 };

@@ -49,8 +49,13 @@ import is a snapshot for iterating on the view, not a second tracker.
 
 - KPIs: pageviews, sessions, visits, pages per session, bounce.
 - Panels are grouped into **visitor** (device, browser, OS, country, screen,
-  language: fixed per session) and **visits** (referrer, session depth, and
-  pages: action-driven).
+  language: fixed per session) and **visits** (visit flow, top paths, referrer,
+  session depth, and pages: action-driven).
+- The visit flow starts at the entry source, then shows the first five page
+  steps (top six nodes per step plus an explicit `other` node). Links are
+  weighted by visits; clicking a page node filters the query. The top paths
+  table lists exact visit sequences with visit and pageview counts and can
+  expand to every path with search.
 - Panels: device, browser, OS, country, screen, language, referrer, session
   depth (pageviews per session), and pages with their titles.
 - Panels show their top values; **show all** expands a panel into a scrollable

@@ -192,6 +192,76 @@ function audienceWindow(c: {
   };
 }
 
+app.get("/api/audience/visits", (c) => {
+  const { from, to, scope, key, where, params } = audienceWindow(c);
+
+  const body = memo(`visits:${scope}:${key}:${from}:${to}`, () => {
+    const rows = q(
+      `select visit_id, path, referrer_domain
+         from view
+        where ts_ms >= ? and ts_ms <= ?${where} and visit_id is not null
+        order by visit_id, ts_ms, id`,
+      from,
+      to,
+      ...params,
+    );
+
+    const visits = new Map<string, { source: string; paths: string[] }>();
+    for (const row of rows) {
+      const id = String(row.visit_id);
+      let visit = visits.get(id);
+      if (!visit) {
+        const domain = typeof row.referrer_domain === "string" ? row.referrer_domain : "";
+        visit = { source: domain || "(direct)", paths: [] };
+        visits.set(id, visit);
+      }
+      visit.paths.push(String(row.path ?? ""));
+    }
+
+    const sourceCounts = new Map<string, number>();
+    const entryCounts = new Map<string, { source: string; target: string; count: number }>();
+    const pathCounts = new Map<string, { paths: string[]; count: number }>();
+    for (const visit of visits.values()) {
+      sourceCounts.set(visit.source, (sourceCounts.get(visit.source) ?? 0) + 1);
+      const target = visit.paths[0] ?? "";
+      const entryKey = JSON.stringify([visit.source, target]);
+      const entry = entryCounts.get(entryKey);
+      if (entry) entry.count++;
+      else entryCounts.set(entryKey, { source: visit.source, target, count: 1 });
+      const pathKey = JSON.stringify(visit.paths);
+      const existing = pathCounts.get(pathKey);
+      if (existing) existing.count++;
+      else pathCounts.set(pathKey, { paths: visit.paths, count: 1 });
+    }
+
+    return {
+      from,
+      to,
+      visits: visits.size,
+      pathCount: pathCounts.size,
+      sources: [...sourceCounts.entries()]
+        .map(([key, count]) => ({ key, count }))
+        .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key)),
+      entries: [...entryCounts.values()].sort(
+        (a, b) =>
+          b.count - a.count ||
+          a.source.localeCompare(b.source) ||
+          a.target.localeCompare(b.target),
+      ),
+      paths: [...pathCounts.values()]
+        .map((p) => ({ ...p, views: p.count * p.paths.length }))
+        .sort(
+          (a, b) =>
+            b.count - a.count ||
+            b.paths.length - a.paths.length ||
+            a.paths.join("\u0000").localeCompare(b.paths.join("\u0000")),
+        ),
+    };
+  });
+
+  return c.json(body);
+});
+
 app.get("/api/audience/overview", (c) => {
   const { from, to, scope, scopeSql, scopeParams, key, inc, exc, op } = audienceWindow(c);
   const { step, label } = pickStep(to - from);
