@@ -103,11 +103,11 @@ export function SessionsExplorer({
               <th className="px-3 py-1.5 font-normal">last seen</th>
               <th className="px-2 py-1.5 text-right font-normal">visits</th>
               <th className="px-2 py-1.5 text-right font-normal">pages</th>
-              <th className="px-2 py-1.5 font-normal">device</th>
               <th className="px-2 py-1.5 font-normal">browser</th>
               <th className="px-2 py-1.5 font-normal">os</th>
-              <th className="px-2 py-1.5 font-normal">country</th>
+              <th className="px-2 py-1.5 font-normal">device</th>
               <th className="px-2 py-1.5 font-normal">screen</th>
+              <th className="px-2 py-1.5 font-normal">country</th>
               <th className="px-2 py-1.5 font-normal">language</th>
               <th className="px-2 py-1.5 font-normal">latest referrer</th>
             </tr>
@@ -132,12 +132,6 @@ export function SessionsExplorer({
                 <td className="px-2 py-1.5 text-right">{fmt(session.pageviews)}</td>
                 <td className="px-2 py-1.5">
                   <Meta
-                    icon={<DeviceIcon device={session.device ?? "unknown"} size={14} />}
-                    label={deviceLabel(session.device)}
-                  />
-                </td>
-                <td className="px-2 py-1.5">
-                  <Meta
                     icon={<BrowserIcon value={session.browser} size={14} />}
                     label={browserLabel(session.browser)}
                   />
@@ -150,14 +144,20 @@ export function SessionsExplorer({
                 </td>
                 <td className="px-2 py-1.5">
                   <Meta
-                    icon={<CountryIcon code={session.country ?? "??"} size={14} />}
-                    label={countryLabel(session.country)}
+                    icon={<DeviceIcon device={session.device ?? "unknown"} size={14} />}
+                    label={deviceLabel(session.device)}
                   />
                 </td>
                 <td className="px-2 py-1.5">
                   <Meta
                     icon={<ScreenIcon value={session.screen ?? "unknown"} size={14} />}
                     label={screenLabel(session.screen)}
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <Meta
+                    icon={<CountryIcon code={session.country ?? "??"} size={14} />}
+                    label={countryLabel(session.country)}
                   />
                 </td>
                 <td className="px-2 py-1.5 whitespace-nowrap">
