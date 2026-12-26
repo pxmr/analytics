@@ -133,14 +133,14 @@ export function SessionsExplorer({
       <CardHeader icon={Users} title="sessions" />
       <div className="min-h-0 flex-1 overflow-y-auto rounded border border-line bg-panel">
         {sessions.length === 0 && (
-          <p className="py-8 text-center font-mono text-[12px] text-muted">
+          <p className="py-8 text-center font-mono text-[13px] text-muted">
             {loading ? "loading sessions…" : "no sessions"}
           </p>
         )}
         {sessions.map((session) => (
           <div
             key={session.session}
-            className={`grid ${GRID_COLS} h-[30px] items-center gap-x-2 border-b border-line/50 px-3 font-mono text-[12px] text-fg/80 last:border-0`}
+            className={`grid ${GRID_COLS} h-[30px] items-center gap-x-2 border-b border-line/50 px-3 font-mono text-[13px] text-fg/80 last:border-0`}
           >
             <span className="flex h-full items-center justify-end gap-1 whitespace-nowrap">
               <span className="w-[3ch] text-right">{fmt(session.visits)}</span>
@@ -215,7 +215,7 @@ export function SessionsExplorer({
           </div>
         ))}
       </div>
-      <div className="flex shrink-0 items-center justify-between px-[13px] pt-1.5 font-mono text-[12px] text-muted">
+      <div className="flex shrink-0 items-center justify-between px-[13px] pt-1.5 font-mono text-[13px] text-muted">
         <span>
           {total ? `${fmt(start)}–${fmt(end)} of ${fmt(total)}` : "0 sessions"}
           {loading ? " · loading" : ""}

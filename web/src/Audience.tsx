@@ -295,7 +295,7 @@ export function Audience({
 
   return (
     <main className="mx-auto max-w-[1440px] px-5 pb-16">
-      <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[12px] text-muted">
+      <div className="flex flex-wrap items-center gap-x-1.5 border-b border-line py-2 font-mono text-[13px] text-muted">
         <div className="flex items-center gap-0.5">
           {/* time presets */}
           {PRESETS.map((p) => (
@@ -352,7 +352,7 @@ export function Audience({
           <button
             key={g.id}
             onClick={() => setGroup(g.id)}
-            className={`flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[12px] whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[13px] whitespace-nowrap transition-colors ${
               group === g.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
             }`}
           >
@@ -398,7 +398,7 @@ export function Audience({
             onReset={onReset}
           />
         </section>
-        <div className="px-[13px] pt-1.5 text-right font-mono text-[12px] text-faint">
+        <div className="px-[13px] pt-1.5 text-right font-mono text-[13px] text-faint">
           drag to zoom · double-click to reset
         </div>
       </div>
@@ -428,7 +428,7 @@ export function Audience({
                   : "show series"
                 : undefined
             }
-            className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded border px-2 py-1 font-mono text-[12px] transition-colors ${
+            className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded border px-2 py-1 font-mono text-[13px] transition-colors ${
               group === "none"
                 ? selected
                   ? "border-line-2 bg-panel-2 text-fg"
@@ -451,7 +451,7 @@ export function Audience({
           <div className="mt-1 text-center">
             <button
               onClick={() => setExpanded((v) => !v)}
-              className="rounded px-1.5 py-0.5 font-mono text-[12px] text-muted hover:text-fg"
+              className="rounded px-1.5 py-0.5 font-mono text-[13px] text-muted hover:text-fg"
             >
               {expanded ? "collapse" : "expand"}
             </button>
@@ -461,7 +461,7 @@ export function Audience({
 
       {/* The filter area holds only the query. Actions sit outside it so the
           expression never reads as one of its own controls. */}
-      <div className="mt-4 flex min-h-[26px] items-center gap-2 font-mono text-[12px]">
+      <div className="mt-4 flex min-h-[26px] items-center gap-2 font-mono text-[13px]">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 rounded border border-line bg-panel px-2 py-1">
           {hasFilters ? (
             <>
@@ -515,7 +515,7 @@ export function Audience({
       </div>
 
       <div className="mt-6">
-        <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
+        <h2 className="mb-2 font-mono text-[13px] tracking-widest text-faint uppercase">
           visitor
         </h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -613,7 +613,7 @@ export function Audience({
       </div>
 
       <div className="mt-6">
-        <h2 className="mb-2 font-mono text-[12px] tracking-widest text-faint uppercase">
+        <h2 className="mb-2 font-mono text-[13px] tracking-widest text-faint uppercase">
           visits
         </h2>
         <VisitsFlow
@@ -690,7 +690,7 @@ function FilterChip({
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-ink px-4 py-3">
-      <div className="font-mono text-[12px] tracking-widest text-muted uppercase">{label}</div>
+      <div className="font-mono text-[13px] tracking-widest text-muted uppercase">{label}</div>
       <div className="mt-1 text-2xl font-medium tracking-tight">{value}</div>
     </div>
   );
@@ -781,7 +781,7 @@ function Panel({
           <button
             onClick={() => setExpanded((v) => !v)}
             title={`${title}${size != null ? ` · ${size} values` : ""}`}
-            className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
@@ -790,7 +790,7 @@ function Panel({
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className={`px-3 py-2 ${expanded ? "max-h-[420px] overflow-y-auto" : ""}`}>
           {shown.length === 0 && (
-            <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
+            <p className="py-6 text-center font-mono text-[13px] text-faint">no data</p>
           )}
           {shown.map((r) => {
             const active = dim ? (selected ?? []).includes(r.key) : false;
@@ -820,13 +820,13 @@ function Panel({
                   {icon(r.key)}
                 </span>
               )}
-              <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-fg/90">
+              <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[13px] text-fg/90">
                 {label ? label(r.key) : r.key === "??" ? "unknown" : r.key}
               </span>
-              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[13px] text-fg/80">
                 {fmt(r.count)}
               </span>
-              <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+              <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[13px] text-faint">
                 {pct(r.count, displayTotal)}
               </span>
             </Row>
@@ -879,7 +879,7 @@ function Pages({
           <button
             onClick={() => setExpanded((v) => !v)}
             title={`pages${size != null ? ` · ${size} values` : ""}`}
-            className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
@@ -889,7 +889,7 @@ function Pages({
         <div className="px-3 py-2">
           <div className={expanded ? "max-h-[420px] overflow-y-auto" : ""}>
             {shown.length === 0 && (
-              <p className="py-6 text-center font-mono text-[12px] text-faint">no data</p>
+              <p className="py-6 text-center font-mono text-[13px] text-faint">no data</p>
             )}
             {shown.map((r) => {
               const active = dim ? (selected ?? []).includes(r.key) : false;
@@ -910,16 +910,16 @@ function Pages({
                       style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
                     />
                   </div>
-                  <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[12px] text-fg/90">
+                  <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[13px] text-fg/90">
                     {r.key}
                   </span>
-                  <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[12px] text-faint">
+                  <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[13px] text-faint">
                     {r.title ?? ""}
                   </span>
-                  <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[12px] text-fg/80">
+                  <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[13px] text-fg/80">
                     {fmt(r.count)}
                   </span>
-                  <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[12px] text-faint">
+                  <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[13px] text-faint">
                     {pct(r.count, displayTotal)}
                   </span>
                 </Row>

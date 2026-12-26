@@ -7,12 +7,12 @@ import { ReferrerIcon } from "./referrers";
 const FLOW_STEPS = 5;
 const TOP_NODES = 6;
 const OTHER = "\u0000other";
-const NODE_W = 148;
+const NODE_W = 164;
 const COL_GAP = 44;
 const HEADER = 8;
 const FLOW_HEIGHT = 330;
 const NODE_GAP = 7;
-const MIN_NODE_H = 18;
+const MIN_NODE_H = 20;
 
 type ColumnEntry = { count: number; exits: number; continues: number };
 
@@ -178,7 +178,7 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
     const values = keys.map((key) => aggregate[column].get(key)!);
     const nodeGap = showAll ? 2 : NODE_GAP;
     const heights = showAll
-      ? values.map(() => 16)
+      ? values.map(() => 20)
       : layoutHeights(
           values.map((v) => v.count),
           FLOW_HEIGHT,
@@ -322,7 +322,7 @@ export function VisitsFlow({
             setShowAll((v) => !v);
             setScrollTop(0);
           }}
-          className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+          className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
         >
           {showAll ? "collapse" : "show all"}
         </button>
@@ -401,7 +401,7 @@ export function VisitsFlow({
                 </>
               );
               const className =
-                "flex items-center gap-1 overflow-hidden rounded-[2px] border border-line-2 bg-panel-2 px-2 text-left font-mono text-[11px] leading-none";
+                "flex items-center gap-1 overflow-hidden rounded-[2px] border border-line-2 bg-panel-2 px-2 text-left font-mono text-[13px] leading-none";
               const detail = `${node.label} · ${fmt(node.count)} visits${
                 node.exits ? ` · ${fmt(node.exits)} exits` : ""
               }${node.continues ? ` · ${fmt(node.continues)} continue` : ""}${
@@ -438,7 +438,7 @@ export function VisitsFlow({
           </div>
         </div>
       </section>
-      <div className="px-[13px] pt-1.5 font-mono text-[11px] text-faint">
+      <div className="px-[13px] pt-1.5 font-mono text-[13px] text-faint">
         {showAll ? `all pages per step` : `top ${TOP_NODES} pages per step + other`}
         {flow.continues
           ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
@@ -470,7 +470,7 @@ function TopJourneys({
         {canExpand && (
           <button
             onClick={() => setExpanded((v) => !v)}
-            className="rounded px-1 py-0.5 font-mono text-[12px] text-faint transition-colors hover:text-fg"
+            className="rounded px-1 py-0.5 font-mono text-[13px] text-faint transition-colors hover:text-fg"
           >
             {expanded ? "collapse" : "show all"}
           </button>
@@ -478,14 +478,14 @@ function TopJourneys({
       </CardHeader>
       <section className="rounded border border-line bg-panel">
       <div className="px-3 py-2">
-        <div className="flex items-center gap-2 border-b border-line pb-1 font-mono text-[10px] tracking-widest text-faint uppercase">
+        <div className="flex items-center gap-2 border-b border-line pb-1 font-mono text-[13px] tracking-widest text-faint uppercase">
           <span className="min-w-0 flex-1">path</span>
           <span className="w-20 text-right">visits</span>
           <span className="w-24 text-right">pageviews</span>
         </div>
         <div className={expanded ? "max-h-[360px] overflow-y-auto" : ""}>
           {all.length === 0 && (
-            <p className="py-6 text-center font-mono text-[12px] text-faint">no journeys</p>
+            <p className="py-6 text-center font-mono text-[13px] text-faint">no journeys</p>
           )}
           {all.map((path, i) => (
             <div
@@ -496,7 +496,7 @@ function TopJourneys({
                 className="absolute inset-y-[4px] left-0 rounded-sm bg-line/50"
                 style={{ width: `${Math.max(1, (path.count / max) * 100)}%` }}
               />
-              <div className="relative z-10 flex min-w-0 flex-1 flex-wrap items-center gap-1 font-mono text-[12px]">
+              <div className="relative z-10 flex min-w-0 flex-1 flex-wrap items-center gap-1 font-mono text-[13px]">
                 {path.paths.map((page, j) => {
                   const label = fullPath(page || "(unknown)", path.queries?.[j]);
                   return (
@@ -520,10 +520,10 @@ function TopJourneys({
                   );
                 })}
               </div>
-              <span className="relative z-10 w-20 shrink-0 text-right font-mono text-[12px] whitespace-nowrap text-fg/80">
+              <span className="relative z-10 w-20 shrink-0 text-right font-mono text-[13px] whitespace-nowrap text-fg/80">
                 {fmt(path.count)} {path.count === 1 ? "visit" : "visits"}
               </span>
-              <span className="relative z-10 w-24 shrink-0 text-right font-mono text-[12px] whitespace-nowrap text-faint">
+              <span className="relative z-10 w-24 shrink-0 text-right font-mono text-[13px] whitespace-nowrap text-faint">
                 {fmt(path.views)} {path.views === 1 ? "pageview" : "pageviews"}
               </span>
             </div>
@@ -532,7 +532,7 @@ function TopJourneys({
       </div>
       </section>
       {expanded && all.length > 0 && (
-        <div className="px-[13px] pt-1.5 font-mono text-[11px] text-faint">
+        <div className="px-[13px] pt-1.5 font-mono text-[13px] text-faint">
           {fmt(all.length)} of {fmt(pathCount)} journeys
         </div>
       )}

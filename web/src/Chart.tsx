@@ -65,15 +65,15 @@ export function Chart({ data, colours, labelOf, stacked, onZoom, onReset }: Prop
       axes: [
         {
           stroke: "#6b6b75",
-          font: "12px 'Geist Variable', ui-sans-serif, system-ui, sans-serif",
+          font: "13px 'Geist Variable', ui-sans-serif, system-ui, sans-serif",
           grid: { stroke: "#1b1b1f", width: 1 },
           ticks: { stroke: "#29292f", width: 1 },
           gap: 6,
         },
         {
           stroke: "#6b6b75",
-          font: "12px 'Geist Mono Variable', ui-monospace, monospace",
-          size: 44,
+          font: "13px 'Geist Mono Variable', ui-monospace, monospace",
+          size: 48,
           values: (_u, splits) => splits.map((v) => axisFmt(v)),
           grid: { stroke: "#1b1b1f", width: 1 },
           ticks: { stroke: "#29292f", width: 1 },
@@ -180,7 +180,7 @@ export function Chart({ data, colours, labelOf, stacked, onZoom, onReset }: Prop
       <div ref={host} className="w-full" style={{ height: HEIGHT }} />
       {tip && data && (
         <div
-          className="pointer-events-none absolute z-10 w-[218px] rounded border border-line-2 bg-panel-2/95 p-2 font-mono text-[12px] shadow-lg backdrop-blur"
+          className="pointer-events-none absolute z-10 w-[218px] rounded border border-line-2 bg-panel-2/95 p-2 font-mono text-[13px] shadow-lg backdrop-blur"
           style={{ left, top: 8 }}
         >
           <div className="mb-1 border-b border-line pb-1 text-faint">
