@@ -14,6 +14,7 @@ import { countryLabel } from "./countries";
 import { languageLabel } from "./languages";
 import { OsIcon } from "./os";
 import { osLabel } from "./os-data";
+import { ReferrerIcon } from "./referrers";
 
 const LIMIT = 25;
 
@@ -165,11 +166,11 @@ export function SessionsExplorer({
                     label={languageLabel(session.language)}
                   />
                 </td>
-                <td
-                  className="max-w-[220px] truncate px-2 py-1.5 whitespace-nowrap"
-                  title={session.latest_source}
-                >
-                  {session.latest_source}
+                <td className="px-2 py-1.5 whitespace-nowrap">
+                  <Meta
+                    icon={<ReferrerIcon domain={session.latest_source} size={14} />}
+                    label={session.latest_source}
+                  />
                 </td>
               </tr>
             ))}
