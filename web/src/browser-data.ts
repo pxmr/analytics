@@ -36,6 +36,7 @@ const BROWSERS: Record<string, BrowserMeaning> = {
   // A webview is an app's embedded browser, not a named browser product. Its
   // identity is the platform's webview component.
   "ios-webview": { label: "iOS WebView", mark: markImage(appleLogo, 0.85) },
+  edge: { label: "Edge", mark: markImage(edgeLogo) },
   "edge-chromium": { label: "Edge (Chromium)", mark: markImage(edgeLogo) },
   "edge-ios": { label: "Edge (iOS)", mark: markImage(edgeLogo) },
   yandexbrowser: { label: "Yandex Browser", mark: markImage(yandexLogo) },
