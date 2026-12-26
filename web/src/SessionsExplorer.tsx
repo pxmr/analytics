@@ -36,8 +36,8 @@ function Meta({
   title?: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1" title={title ?? label}>
-      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">{icon}</span>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={title ?? label}>
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center">{icon}</span>
       <span>{label}</span>
     </span>
   );
@@ -54,20 +54,10 @@ export function SessionsExplorer({
   filters: Record<string, Filter>;
   op: IncludeOp;
 }) {
-  const [search, setSearch] = useState("");
-  const [term, setTerm] = useState("");
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<AudienceSessions | null>(null);
   const [loading, setLoading] = useState(false);
   const filtersKey = JSON.stringify(filters);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setTerm(search.trim());
-      setOffset(0);
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [search]);
 
   useEffect(() => {
     setOffset(0);
@@ -77,7 +67,7 @@ export function SessionsExplorer({
     const ac = new AbortController();
     setLoading(true);
     api
-      .audienceSessions(from, to, filters, op, term, LIMIT, offset, ac.signal)
+      .audienceSessions(from, to, filters, op, "", LIMIT, offset, ac.signal)
       .then((result) => {
         if (!ac.signal.aborted) {
           setData(result);
@@ -90,7 +80,7 @@ export function SessionsExplorer({
     return () => ac.abort();
     // filters is serialised through filtersKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, filtersKey, op, term, offset]);
+  }, [from, to, filtersKey, op, offset]);
 
   const sessions = data?.sessions ?? [];
   const total = data?.total ?? 0;
@@ -99,86 +89,101 @@ export function SessionsExplorer({
 
   return (
     <section className="col-span-full rounded border border-line bg-panel">
-      <div className="flex items-baseline justify-between border-b border-line px-3 py-2">
+      <div className="border-b border-line px-3 py-2">
         <h2 className="font-mono text-[12px] tracking-widest text-muted uppercase">
           sessions
-          <span className="text-faint"> · {fmt(total)}</span>
+          <span className="text-muted"> · {fmt(total)}</span>
         </h2>
       </div>
-      <div className="px-3 pt-2 pb-1">
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="filter sessions"
-          className="w-full rounded border border-line bg-ink px-2 py-1 font-mono text-[11px] text-fg placeholder:text-faint focus:border-line-2 focus:outline-none"
-        />
+      <div className="max-h-[260px] overflow-auto">
+        <table className="w-full min-w-[1000px] border-collapse text-left font-mono text-[12px]">
+          <thead className="sticky top-0 z-10 bg-panel">
+            <tr className="border-b border-line text-[12px] text-muted">
+              <th className="px-3 py-1.5 font-normal">last seen</th>
+              <th className="px-2 py-1.5 text-right font-normal">visits</th>
+              <th className="px-2 py-1.5 text-right font-normal">pages</th>
+              <th className="px-2 py-1.5 font-normal">device</th>
+              <th className="px-2 py-1.5 font-normal">browser</th>
+              <th className="px-2 py-1.5 font-normal">os</th>
+              <th className="px-2 py-1.5 font-normal">country</th>
+              <th className="px-2 py-1.5 font-normal">screen</th>
+              <th className="px-2 py-1.5 font-normal">language</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.length === 0 && (
+              <tr>
+                <td colSpan={9} className="px-3 py-8 text-center text-muted">
+                  {loading ? "loading sessions…" : "no sessions"}
+                </td>
+              </tr>
+            )}
+            {sessions.map((session) => (
+              <tr
+                key={session.session}
+                className="border-b border-line/50 text-fg/80 last:border-0 hover:bg-panel-2"
+              >
+                <td className="px-3 py-1.5 whitespace-nowrap text-muted">
+                  {formatTs(session.last_ts)}
+                </td>
+                <td className="px-2 py-1.5 text-right">{fmt(session.visits)}</td>
+                <td className="px-2 py-1.5 text-right">{fmt(session.pageviews)}</td>
+                <td className="px-2 py-1.5">
+                  <Meta
+                    icon={<DeviceIcon device={session.device ?? "unknown"} size={14} />}
+                    label={deviceLabel(session.device)}
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <Meta
+                    icon={<BrowserIcon value={session.browser} size={14} />}
+                    label={browserLabel(session.browser)}
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <Meta
+                    icon={<OsIcon value={session.os} size={14} />}
+                    label={osLabel(session.os)}
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <Meta
+                    icon={<CountryIcon code={session.country ?? "??"} size={14} />}
+                    label={countryLabel(session.country)}
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <Meta
+                    icon={<ScreenIcon value={session.screen ?? "unknown"} size={14} />}
+                    label={screenLabel(session.screen)}
+                  />
+                </td>
+                <td className="px-2 py-1.5">
+                  <Meta
+                    icon={<Languages size={14} strokeWidth={1.75} aria-hidden="true" />}
+                    label={languageLabel(session.language)}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      <div className="h-[230px] overflow-y-auto px-3">
-        {sessions.length === 0 && (
-          <p className="py-6 text-center font-mono text-[12px] text-faint">
-            {loading ? "loading sessions…" : "no sessions"}
-          </p>
-        )}
-        {sessions.map((session) => (
-          <div key={session.session} className="border-b border-line/50 py-1.5 last:border-0">
-            <div
-              className="truncate font-mono text-[11px] text-fg/90 select-all"
-              title={session.session}
-            >
-              {session.session}
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-faint">
-              <span>{formatTs(session.last_ts)}</span>
-              <span>
-                {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
-              </span>
-              <span>
-                {fmt(session.pageviews)} {session.pageviews === 1 ? "page" : "pages"}
-              </span>
-              <Meta
-                icon={<DeviceIcon device={session.device ?? "unknown"} size={12} />}
-                label={deviceLabel(session.device)}
-              />
-              <Meta
-                icon={<BrowserIcon value={session.browser} size={12} />}
-                label={browserLabel(session.browser)}
-              />
-              <Meta
-                icon={<OsIcon value={session.os} size={12} />}
-                label={osLabel(session.os)}
-              />
-              <Meta
-                icon={<CountryIcon code={session.country ?? "??"} size={12} />}
-                label={countryLabel(session.country)}
-              />
-              <Meta
-                icon={<ScreenIcon value={session.screen ?? "unknown"} size={12} />}
-                label={screenLabel(session.screen)}
-              />
-              <Meta
-                icon={<Languages size={12} strokeWidth={1.75} aria-hidden="true" />}
-                label={languageLabel(session.language)}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="flex items-center justify-between border-t border-line px-3 py-1.5 font-mono text-[10px] text-faint">
+      <div className="flex items-center justify-between border-t border-line px-3 py-1.5 font-mono text-[12px] text-muted">
         <span>
           {total ? `${fmt(start)}–${fmt(end)} of ${fmt(total)}` : "0 sessions"}
           {loading ? " · loading" : ""}
         </span>
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             title="previous page"
             aria-label="previous page"
             disabled={offset === 0}
             onClick={() => setOffset((v) => Math.max(0, v - LIMIT))}
-            className="rounded p-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-faint"
+            className="rounded p-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-muted"
           >
-            <ChevronLeft size={13} strokeWidth={1.75} aria-hidden="true" />
+            <ChevronLeft size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -186,9 +191,9 @@ export function SessionsExplorer({
             aria-label="next page"
             disabled={offset + LIMIT >= total}
             onClick={() => setOffset((v) => v + LIMIT)}
-            className="rounded p-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-faint"
+            className="rounded p-0.5 hover:text-fg disabled:opacity-30 disabled:hover:text-muted"
           >
-            <ChevronRight size={13} strokeWidth={1.75} aria-hidden="true" />
+            <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
       </div>
