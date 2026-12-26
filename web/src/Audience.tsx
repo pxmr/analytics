@@ -857,7 +857,7 @@ function Pages({
   not?: boolean;
   onSelect?: (dim: string, value: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const { data } = useFullPanel(dim, loadAll, expanded);
   const compact = rows.slice(0, 16);
   const full = data
