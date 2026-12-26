@@ -28,6 +28,7 @@ import { osLabel } from "./os-data";
 import { countryLabel } from "./countries";
 import { languageLabel } from "./languages";
 import { Chart } from "./Chart";
+import { SessionsExplorer } from "./SessionsExplorer";
 import { VisitsFlow } from "./VisitsFlow";
 import { PRESETS, type PresetId } from "./time";
 
@@ -569,6 +570,7 @@ export function Audience({
             label={languageLabel}
           />
         </div>
+        <SessionsExplorer from={from} to={to} filters={filters} op={op} />
       </div>
 
       <div className="mt-6">

@@ -281,6 +281,177 @@ app.get("/api/audience/visits", (c) => {
   return c.json(body);
 });
 
+app.get("/api/audience/sessions", (c) => {
+  const { from, to, scope, key, where, params } = audienceWindow(c);
+  const rawQuery = (c.req.query("q") ?? "").trim();
+  const limit = Math.min(200, Math.max(1, Number(c.req.query("limit")) || 25));
+  const offset = Math.max(0, Number(c.req.query("offset")) || 0);
+
+  const body = memo(
+    `sessions:${scope}:${key}:${from}:${to}:${rawQuery}:${limit}:${offset}`,
+    () => {
+      const windowParams = [from, to, ...params];
+      const cte = `
+        with filtered as (
+          select id, ts_ms, session, visit_id, path, device, browser, os, screen,
+                 language, country, region, city,
+                 ${ENTRY_REFERRER} as entry_source
+            from view
+           where ts_ms >= ? and ts_ms <= ?${where} and session is not null
+        ),
+        ranked as (
+          select *,
+                 row_number() over (partition by session order by ts_ms, id) as rn_first,
+                 row_number() over (partition by session order by ts_ms desc, id desc) as rn_last
+            from filtered
+        ),
+        summary as (
+          select session,
+                 min(ts_ms) as first_ts,
+                 max(ts_ms) as last_ts,
+                 count(*) as pageviews,
+                 count(distinct visit_id) as visits,
+                 max(case when rn_first = 1 then entry_source end) as entry_source,
+                 max(case when rn_first = 1 then path end) as landing,
+                 max(case when rn_last = 1 then path end) as exit,
+                 max(device) as device,
+                 max(browser) as browser,
+                 max(os) as os,
+                 max(screen) as screen,
+                 max(language) as language,
+                 max(country) as country,
+                 max(region) as region,
+                 max(city) as city
+            from ranked
+           group by session
+        )`;
+      const term = rawQuery.toLowerCase();
+      const searchSql = term
+        ? ` where (session like ? or landing like ? or exit like ? or entry_source like ?
+                   or device like ? or browser like ? or os like ? or country like ?)`
+        : "";
+      const searchParams = term
+        ? Array.from({ length: 8 }, () => `%${term}%`)
+        : [];
+      const total = Number(
+        q(dbCountSql(cte, searchSql), ...windowParams, ...searchParams)[0].n,
+      );
+      const rows = q(
+        `${cte}
+         select * from summary${searchSql}
+          order by last_ts desc, session asc
+          limit ? offset ?`,
+        ...windowParams,
+        ...searchParams,
+        limit,
+        offset,
+      );
+      return {
+        from,
+        to,
+        total,
+        limit,
+        offset,
+        sessions: rows.map((r) => ({
+          session: String(r.session),
+          first_ts: Number(r.first_ts),
+          last_ts: Number(r.last_ts),
+          pageviews: Number(r.pageviews),
+          visits: Number(r.visits),
+          entry_source: String(r.entry_source ?? "(direct)"),
+          landing: String(r.landing ?? ""),
+          exit: String(r.exit ?? ""),
+          device: r.device == null ? null : String(r.device),
+          browser: r.browser == null ? null : String(r.browser),
+          os: r.os == null ? null : String(r.os),
+          screen: r.screen == null ? null : String(r.screen),
+          language: r.language == null ? null : String(r.language),
+          country: r.country == null ? null : String(r.country),
+          region: r.region == null ? null : String(r.region),
+          city: r.city == null ? null : String(r.city),
+        })),
+      };
+    },
+  );
+
+  return c.json(body);
+});
+
+function dbCountSql(cte: string, searchSql: string) {
+  return `${cte} select count(*) as n from summary${searchSql}`;
+}
+
+app.get("/api/audience/session", (c) => {
+  const session = c.req.query("session") ?? "";
+  if (!session) return c.json({ error: "unknown session" }, 400);
+  const { from, to, scope, key, where, params } = audienceWindow(c);
+
+  const body = memo(`session:${session}:${scope}:${key}:${from}:${to}`, () => {
+    const rows = q(
+      `select visit_id, ts_ms, path, title,
+              ${ENTRY_REFERRER} as entry_source,
+              device, browser, os, screen, language, country, region, city
+         from view
+        where ts_ms >= ? and ts_ms <= ?${where} and session = ?
+        order by ts_ms, id`,
+      from,
+      to,
+      ...params,
+      session,
+    );
+    const first = rows[0];
+    const visits = new Map<
+      string,
+      {
+        visit_id: string;
+        source: string;
+        start_ts: number;
+        end_ts: number;
+        steps: { ts_ms: number; path: string; title: string | null }[];
+      }
+    >();
+    for (const row of rows) {
+      const visitId = String(row.visit_id ?? "");
+      const ts = Number(row.ts_ms);
+      let visit = visits.get(visitId);
+      if (!visit) {
+        visit = {
+          visit_id: visitId,
+          source: String(row.entry_source ?? "(direct)"),
+          start_ts: ts,
+          end_ts: ts,
+          steps: [],
+        };
+        visits.set(visitId, visit);
+      }
+      visit.end_ts = ts;
+      visit.steps.push({
+        ts_ms: ts,
+        path: String(row.path ?? ""),
+        title: row.title == null ? null : String(row.title),
+      });
+    }
+    return {
+      session,
+      attributes: first
+        ? {
+            device: first.device == null ? null : String(first.device),
+            browser: first.browser == null ? null : String(first.browser),
+            os: first.os == null ? null : String(first.os),
+            screen: first.screen == null ? null : String(first.screen),
+            language: first.language == null ? null : String(first.language),
+            country: first.country == null ? null : String(first.country),
+            region: first.region == null ? null : String(first.region),
+            city: first.city == null ? null : String(first.city),
+          }
+        : null,
+      visits: [...visits.values()],
+    };
+  });
+
+  return c.json(body);
+});
+
 app.get("/api/audience/overview", (c) => {
   const { from, to, scope, scopeSql, scopeParams, key, inc, exc, op } = audienceWindow(c);
   const { step, label } = pickStep(to - from);

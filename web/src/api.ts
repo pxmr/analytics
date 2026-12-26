@@ -66,6 +66,55 @@ export type AudienceVisits = {
   paths: VisitPath[];
 };
 
+export type SessionSummary = {
+  session: string;
+  first_ts: number;
+  last_ts: number;
+  pageviews: number;
+  visits: number;
+  entry_source: string;
+  landing: string;
+  exit: string;
+  device: string | null;
+  browser: string | null;
+  os: string | null;
+  screen: string | null;
+  language: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+};
+
+export type AudienceSessions = {
+  from: number;
+  to: number;
+  total: number;
+  limit: number;
+  offset: number;
+  sessions: SessionSummary[];
+};
+
+export type SessionDetail = {
+  session: string;
+  attributes: {
+    device: string | null;
+    browser: string | null;
+    os: string | null;
+    screen: string | null;
+    language: string | null;
+    country: string | null;
+    region: string | null;
+    city: string | null;
+  } | null;
+  visits: {
+    visit_id: string;
+    source: string;
+    start_ts: number;
+    end_ts: number;
+    steps: { ts_ms: number; path: string; title: string | null }[];
+  }[];
+};
+
 export type Filter = { values: string[]; not: boolean };
 export type Filters = Record<string, Filter>;
 export type IncludeOp = "and" | "or";
@@ -151,6 +200,32 @@ export const api = {
   ) =>
     get<AudienceVisits>(
       `/api/audience/visits?${qs(from, to)}${fqs2(filters)}&op=${op}`,
+      signal,
+    ),
+  audienceSessions: (
+    from: number,
+    to: number,
+    filters: Filters,
+    op: IncludeOp,
+    q: string,
+    limit: number,
+    offset: number,
+    signal?: AbortSignal,
+  ) =>
+    get<AudienceSessions>(
+      `/api/audience/sessions?${qs(from, to)}${fqs2(filters)}&op=${op}&q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}`,
+      signal,
+    ),
+  audienceSession: (
+    from: number,
+    to: number,
+    filters: Filters,
+    op: IncludeOp,
+    session: string,
+    signal?: AbortSignal,
+  ) =>
+    get<SessionDetail>(
+      `/api/audience/session?${qs(from, to)}${fqs2(filters)}&op=${op}&session=${encodeURIComponent(session)}`,
       signal,
     ),
 };
