@@ -19,7 +19,7 @@ import { ReferrerIcon } from "./referrers";
 const LIMIT = 100;
 
 const GRID_COLS =
-  "grid-cols-[76px_76px_minmax(110px,1.1fr)_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(130px,1.35fr)_minmax(96px,1fr)]";
+  "grid-cols-[88px_88px_minmax(110px,1.1fr)_minmax(88px,1fr)_minmax(72px,0.9fr)_minmax(72px,0.85fr)_minmax(130px,1.35fr)_minmax(96px,1fr)]";
 
 function formatFullTs(ms: number) {
   return new Date(ms).toLocaleString("en-GB", {
@@ -142,11 +142,17 @@ export function SessionsExplorer({
             key={session.session}
             className={`grid ${GRID_COLS} h-[30px] items-center gap-x-2 border-b border-line/50 px-3 font-mono text-[12px] text-fg/80 last:border-0`}
           >
-            <span className="flex h-full items-center justify-end whitespace-nowrap">
-              {fmt(session.visits)} {session.visits === 1 ? "visit" : "visits"}
+            <span className="flex h-full items-center justify-end gap-1 whitespace-nowrap">
+              <span className="w-[3ch] text-right">{fmt(session.visits)}</span>
+              <span className="w-[6ch] text-left">
+                {session.visits === 1 ? "visit" : "visits"}
+              </span>
             </span>
-            <span className="flex h-full items-center justify-end whitespace-nowrap">
-              {fmt(session.pageviews)} {session.pageviews === 1 ? "view" : "views"}
+            <span className="flex h-full items-center justify-end gap-1 whitespace-nowrap">
+              <span className="w-[3ch] text-right">{fmt(session.pageviews)}</span>
+              <span className="w-[5ch] text-left">
+                {session.pageviews === 1 ? "view" : "views"}
+              </span>
             </span>
             <button
               type="button"
