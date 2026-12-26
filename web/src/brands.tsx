@@ -1,11 +1,8 @@
-import {
-  Laptop,
-  Monitor,
-  MousePointer2,
-  Smartphone,
-  Tablet,
-  type LucideIcon,
-} from "lucide-react";
+import { MousePointer2 } from "lucide-react";
+import desktopLogo from "./assets/device/desktop.svg";
+import laptopLogo from "./assets/device/laptop.svg";
+import mobileLogo from "./assets/device/mobile.svg";
+import tabletLogo from "./assets/device/tablet.svg";
 
 // Keep flags as image assets instead of bundling every React flag component
 // into the main chunk. Only the flags actually on screen are requested.
@@ -100,11 +97,11 @@ export function ScreenIcon({ value, size = 14 }: { value: string; size?: number 
   );
 }
 
-const DEVICES: Record<string, LucideIcon> = {
-  mobile: Smartphone,
-  laptop: Laptop,
-  desktop: Monitor,
-  tablet: Tablet,
+const DEVICES: Record<string, string> = {
+  mobile: mobileLogo,
+  laptop: laptopLogo,
+  desktop: desktopLogo,
+  tablet: tabletLogo,
 };
 
 const DEVICE_LABELS: Record<string, string> = {
@@ -121,7 +118,24 @@ export function deviceLabel(value: string | null | undefined): string {
 }
 
 export function DeviceIcon({ device, size = 14 }: { device: string; size?: number }) {
-  const Icon = DEVICES[device.toLowerCase()];
-  if (!Icon) return <span style={{ width: size, height: size }} className="inline-block" />;
-  return <Icon size={size} strokeWidth={1.75} aria-hidden="true" />;
+  const src = DEVICES[device.toLowerCase()];
+  if (!src) {
+    return (
+      <span
+        style={{ width: size, height: size }}
+        className="inline-block"
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    <img
+      src={src}
+      width={size}
+      height={size}
+      alt=""
+      aria-hidden="true"
+      className="inline-block object-contain select-none"
+    />
+  );
 }
