@@ -6,13 +6,62 @@ import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { validateSignature } from "./signatures.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const DB_PATH = process.env.DB ?? path.join(ROOT, "data", "analytics.db");
 
 const db = new DatabaseSync(DB_PATH);
-const q = (sql: string, ...params: (string | number)[]) =>
-  db.prepare(sql).all(...params) as Record<string, string | number | null>[];
+
+// Materialize the signature verdict once per snapshot instead of running a
+// JavaScript function for every row of every filtered query. The column is
+// kept on `view` so SQL grouping/filtering stays a plain column read.
+if (!db.prepare("pragma table_info(view)").all().some((r) => r.name === "signature")) {
+  db.exec("ALTER TABLE view ADD COLUMN signature TEXT");
+}
+{
+  const rows = db
+    .prepare("select id, device, browser, os, screen from view")
+    .all() as { id: number; device: string | null; browser: string | null; os: string | null; screen: string | null }[];
+  const cache = new Map<string, string>();
+  const update = db.prepare("update view set signature = ? where id = ?");
+  db.exec("begin");
+  try {
+    for (const row of rows) {
+      const key = JSON.stringify([row.device, row.browser, row.os, row.screen]);
+      let state = cache.get(key);
+      if (state === undefined) {
+        state = validateSignature({
+          device: row.device,
+          browser: row.browser,
+          os: row.os,
+          screen: row.screen,
+        }).state;
+        cache.set(key, state);
+      }
+      update.run(state, row.id);
+    }
+    db.exec("commit");
+  } catch (error) {
+    db.exec("rollback");
+    throw error;
+  }
+}
+
+db.exec(
+  "pragma cache_size = -65536; pragma temp_store = memory; pragma mmap_size = 268435456;",
+);
+
+const stmtCache = new Map<string, ReturnType<typeof db.prepare>>();
+const q = (sql: string, ...params: (string | number)[]) => {
+  let stmt = stmtCache.get(sql);
+  if (!stmt) {
+    stmt = db.prepare(sql);
+    if (stmtCache.size >= 256) stmtCache.delete(stmtCache.keys().next().value!);
+    stmtCache.set(sql, stmt);
+  }
+  return stmt.all(...params) as Record<string, string | number | null>[];
+};
 const VIEW_COLUMNS = new Set(
   q("pragma table_info(view)").map((row) => String(row.name)),
 );
@@ -81,6 +130,7 @@ const AUD_GROUPS: Record<string, string> = {
   path: "path",
   page: "path || case when query is not null and query <> '' then '?' || query else '' end",
   screen: "coalesce(screen, 'unknown')",
+  signature: "coalesce(signature, 'unknown')",
   query: "coalesce(nullif(query, ''), '(none)')",
   city: "coalesce(nullif(city, ''), 'unknown')",
   region: "coalesce(nullif(region, ''), 'unknown')",
@@ -105,11 +155,35 @@ const PANEL_DIMS: Record<string, { by: AudienceGrain }> = {
   os: { by: "sessions" },
   country: { by: "sessions" },
   screen: { by: "sessions" },
+  signature: { by: "sessions" },
   language: { by: "sessions" },
   depth: { by: "sessions" },
   referrer: { by: "visits" },
   path: { by: "views" },
   page: { by: "views" },
+};
+
+/** Grouped chart lines count the same grain as the matching panel: visitor
+ *  dimensions count sessions, referrer dimensions count visits, page
+ *  dimensions count views. */
+const SERIES_GRAINS: Record<string, AudienceGrain> = {
+  service: "sessions",
+  country: "sessions",
+  device: "sessions",
+  browser: "sessions",
+  os: "sessions",
+  language: "sessions",
+  screen: "sessions",
+  signature: "sessions",
+  city: "sessions",
+  region: "sessions",
+  depth: "sessions",
+  referrer: "visits",
+  referrer_path: "visits",
+  path: "views",
+  page: "views",
+  query: "views",
+  title: "views",
 };
 
 /** exclude=device:mobile. An exclusion applies to every dimension and panel,
@@ -298,48 +372,48 @@ app.get("/api/audience/visits", (c) => {
 app.get("/api/audience/sessions", (c) => {
   const { from, to, scope, key, where, params } = audienceWindow(c);
   const rawQuery = (c.req.query("q") ?? "").trim();
-  const limit = Math.min(200, Math.max(1, Number(c.req.query("limit")) || 25));
-  const offset = Math.max(0, Number(c.req.query("offset")) || 0);
+  const limitParam = c.req.query("limit");
+  const all = limitParam === "all";
+  const limit = all
+    ? -1
+    : Math.min(200, Math.max(1, Number(limitParam) || 25));
+  const offset = all ? 0 : Math.max(0, Number(c.req.query("offset")) || 0);
 
   const body = memo(
     `sessions:${scope}:${key}:${from}:${to}:${rawQuery}:${limit}:${offset}`,
     () => {
       const windowParams = [from, to, ...params];
-      const cte = `
+      // Ordered first/last metadata is encoded with a fixed-width (ts, id)
+      // prefix, then read back in SQL. This replaces two window-function passes
+      // per session with one grouped aggregate over the filtered rows.
+      const summary = `
         with filtered as (
           select id, ts_ms, session, visit_id, path, device, browser, os, screen,
                  language, country, region, city,
                  ${ENTRY_REFERRER} as entry_source
             from view
            where ts_ms >= ? and ts_ms <= ?${where} and session is not null
-        ),
-        ranked as (
-          select *,
-                 row_number() over (partition by session order by ts_ms, id) as rn_first,
-                 row_number() over (partition by session order by ts_ms desc, id desc) as rn_last
-            from filtered
-        ),
-        summary as (
-          select session,
-                 min(ts_ms) as first_ts,
-                 max(ts_ms) as last_ts,
-                 count(*) as pageviews,
-                 count(distinct visit_id) as visits,
-                 max(case when rn_first = 1 then entry_source end) as entry_source,
-                 max(case when rn_last = 1 then entry_source end) as latest_source,
-                 max(case when rn_first = 1 then path end) as landing,
-                 max(case when rn_last = 1 then path end) as exit,
-                 max(device) as device,
-                 max(browser) as browser,
-                 max(os) as os,
-                 max(screen) as screen,
-                 max(language) as language,
-                 max(country) as country,
-                 max(region) as region,
-                 max(city) as city
-            from ranked
-           group by session
-        )`;
+        )
+        select session,
+               min(ts_ms) as first_ts,
+               max(ts_ms) as last_ts,
+               count(*) as pageviews,
+               count(distinct visit_id) as visits,
+               substr(min(printf('%020d%012d', ts_ms, id) || entry_source), 33) as entry_source,
+               substr(max(printf('%020d%012d', ts_ms, id) || entry_source), 33) as latest_source,
+               substr(min(printf('%020d%012d', ts_ms, id) || path), 33) as landing,
+               substr(max(printf('%020d%012d', ts_ms, id) || path), 33) as exit,
+               max(device) as device,
+               max(browser) as browser,
+               max(os) as os,
+               max(screen) as screen,
+               max(language) as language,
+               max(country) as country,
+               max(region) as region,
+               max(city) as city
+          from filtered
+         group by session
+      `;
       const term = rawQuery.toLowerCase();
       const searchSql = term
         ? ` where (session like ? or landing like ? or exit like ? or entry_source like ?
@@ -348,54 +422,57 @@ app.get("/api/audience/sessions", (c) => {
       const searchParams = term
         ? Array.from({ length: 8 }, () => `%${term}%`)
         : [];
-      const total = Number(
-        q(dbCountSql(cte, searchSql), ...windowParams, ...searchParams)[0].n,
-      );
+      const totalSql = term
+        ? `with summary as (${summary}) select count(*) as n from summary${searchSql}`
+        : `select count(distinct session) as n from view
+            where ts_ms >= ? and ts_ms <= ?${where} and session is not null`;
+      const total = Number(q(totalSql, ...windowParams, ...searchParams)[0].n);
       const rows = q(
-        `${cte}
+        `with summary as (${summary})
          select * from summary${searchSql}
-          order by last_ts desc, session asc
-          limit ? offset ?`,
+          order by last_ts desc, session asc${all ? "" : " limit ? offset ?"}`,
         ...windowParams,
         ...searchParams,
-        limit,
-        offset,
+        ...(all ? [] : [limit, offset]),
       );
       return {
         from,
         to,
         total,
-        limit,
+        limit: all ? rows.length : limit,
         offset,
-        sessions: rows.map((r) => ({
-          session: String(r.session),
-          first_ts: Number(r.first_ts),
-          last_ts: Number(r.last_ts),
-          pageviews: Number(r.pageviews),
-          visits: Number(r.visits),
-          entry_source: String(r.entry_source ?? "(direct)"),
-          latest_source: String(r.latest_source ?? r.entry_source ?? "(direct)"),
-          landing: String(r.landing ?? ""),
-          exit: String(r.exit ?? ""),
-          device: r.device == null ? null : String(r.device),
-          browser: r.browser == null ? null : String(r.browser),
-          os: r.os == null ? null : String(r.os),
-          screen: r.screen == null ? null : String(r.screen),
-          language: r.language == null ? null : String(r.language),
-          country: r.country == null ? null : String(r.country),
-          region: r.region == null ? null : String(r.region),
-          city: r.city == null ? null : String(r.city),
-        })),
+        sessions: rows.map((r) => {
+          const device = r.device == null ? null : String(r.device);
+          const browser = r.browser == null ? null : String(r.browser);
+          const os = r.os == null ? null : String(r.os);
+          const screen = r.screen == null ? null : String(r.screen);
+          return {
+            session: String(r.session),
+            first_ts: Number(r.first_ts),
+            last_ts: Number(r.last_ts),
+            pageviews: Number(r.pageviews),
+            visits: Number(r.visits),
+            entry_source: String(r.entry_source ?? "(direct)"),
+            latest_source: String(r.latest_source ?? r.entry_source ?? "(direct)"),
+            landing: String(r.landing ?? ""),
+            exit: String(r.exit ?? ""),
+            device,
+            browser,
+            os,
+            screen,
+            language: r.language == null ? null : String(r.language),
+            country: r.country == null ? null : String(r.country),
+            region: r.region == null ? null : String(r.region),
+            city: r.city == null ? null : String(r.city),
+            signature: validateSignature({ device, browser, os, screen }),
+          };
+        }),
       };
     },
   );
 
   return c.json(body);
 });
-
-function dbCountSql(cte: string, searchSql: string) {
-  return `${cte} select count(*) as n from summary${searchSql}`;
-}
 
 app.get("/api/audience/session", (c) => {
   const session = c.req.query("session") ?? "";
@@ -447,19 +524,28 @@ app.get("/api/audience/session", (c) => {
         title: row.title == null ? null : String(row.title),
       });
     }
+    const attributes = first
+      ? {
+          device: first.device == null ? null : String(first.device),
+          browser: first.browser == null ? null : String(first.browser),
+          os: first.os == null ? null : String(first.os),
+          screen: first.screen == null ? null : String(first.screen),
+          language: first.language == null ? null : String(first.language),
+          country: first.country == null ? null : String(first.country),
+          region: first.region == null ? null : String(first.region),
+          city: first.city == null ? null : String(first.city),
+        }
+      : null;
     return {
       session,
-      attributes: first
-        ? {
-            device: first.device == null ? null : String(first.device),
-            browser: first.browser == null ? null : String(first.browser),
-            os: first.os == null ? null : String(first.os),
-            screen: first.screen == null ? null : String(first.screen),
-            language: first.language == null ? null : String(first.language),
-            country: first.country == null ? null : String(first.country),
-            region: first.region == null ? null : String(first.region),
-            city: first.city == null ? null : String(first.city),
-          }
+      attributes,
+      signature: attributes
+        ? validateSignature({
+            device: attributes.device,
+            browser: attributes.browser,
+            os: attributes.os,
+            screen: attributes.screen,
+          })
         : null,
       visits: [...visits.values()],
     };
@@ -491,29 +577,22 @@ app.get("/api/audience/overview", (c) => {
     )[0];
 
     const sessions = Number(totals.sessions) || 0;
-    const visitDuration = Number(
-      q(
-        `select coalesce(avg(duration), 0) as n from (
-           select max(ts_ms) - min(ts_ms) as duration
+    // A bounce is a visit with exactly one pageview in the current window and
+    // filter. Both visit KPIs share one grouped scan.
+    const visitStats = q(
+      `select coalesce(sum(case when views = 1 then 1 else 0 end), 0) as bounces,
+              coalesce(avg(duration), 0) as duration
+         from (
+           select count(*) as views, max(ts_ms) - min(ts_ms) as duration
              from view where ts_ms >= ? and ts_ms <= ?${all.sql} and visit_id is not null
             group by visit_id
          )`,
-        from,
-        to,
-        ...all.params,
-      )[0].n,
-    );
-    // Depth is a stored session attribute, so a depth filter means the same
-    // thing everywhere. A bounce is a session with a depth of one.
-    const bounces = Number(
-      q(
-        `select count(distinct session) as n
-           from view where ts_ms >= ? and ts_ms <= ?${all.sql} and depth = 1`,
-        from,
-        to,
-        ...all.params,
-      )[0].n,
-    );
+      from,
+      to,
+      ...all.params,
+    )[0];
+    const visitDuration = Number(visitStats.duration) || 0;
+    const bounces = Number(visitStats.bounces) || 0;
 
     // A panel shows the filtered data, not the global distribution. It applies
     // every filter except its own dimension's inclusion, so a positive
@@ -541,57 +620,37 @@ app.get("/api/audience/overview", (c) => {
       return { sql: scopeSql + i.sql + e.sql, params: [...scopeParams, ...i.params, ...e.params] };
     };
 
-    const dimTotal = (dim: string, by: AudienceGrain) => {
+    const dimStats = (dim: string, by: AudienceGrain) => {
       const w = dimScope(dim);
-      return Number(
-        q(
-          `select ${grainSql(by)} as n
-             from view where ts_ms >= ? and ts_ms <= ?${w.sql}`,
-          from,
-          to,
-          ...w.params,
-        )[0].n,
-      );
+      const row = q(
+        `select ${grainSql(by)} as total, count(distinct ${AUD_GROUPS[dim]}) as size
+           from view where ts_ms >= ? and ts_ms <= ?${w.sql}`,
+        from,
+        to,
+        ...w.params,
+      )[0];
+      return { total: Number(row.total) || 0, size: Number(row.size) || 0 };
     };
 
-    const dimSize = (dim: string) => {
-      const w = dimScope(dim);
-      return Number(
-        q(
-          `select count(distinct ${AUD_GROUPS[dim]}) as n
-             from view where ts_ms >= ? and ts_ms <= ?${w.sql}`,
-          from,
-          to,
-          ...w.params,
-        )[0].n,
-      );
-    };
-
-    const panelTotals = {
-      device: dimTotal("device", "sessions"),
-      browser: dimTotal("browser", "sessions"),
-      os: dimTotal("os", "sessions"),
-      country: dimTotal("country", "sessions"),
-      screen: dimTotal("screen", "sessions"),
-      language: dimTotal("language", "sessions"),
-      depth: dimTotal("depth", "sessions"),
-      referrer: dimTotal("referrer", "visits"),
-      path: dimTotal("path", "views"),
-      page: dimTotal("page", "views"),
-    };
-
-    const panelSizes = {
-      device: dimSize("device"),
-      browser: dimSize("browser"),
-      os: dimSize("os"),
-      country: dimSize("country"),
-      screen: dimSize("screen"),
-      language: dimSize("language"),
-      depth: dimSize("depth"),
-      referrer: dimSize("referrer"),
-      path: dimSize("path"),
-      page: dimSize("page"),
-    };
+    const panelTotals: Record<string, number> = {};
+    const panelSizes: Record<string, number> = {};
+    for (const [dim, by] of [
+      ["device", "sessions"],
+      ["browser", "sessions"],
+      ["os", "sessions"],
+      ["country", "sessions"],
+      ["screen", "sessions"],
+      ["signature", "sessions"],
+      ["language", "sessions"],
+      ["depth", "sessions"],
+      ["referrer", "visits"],
+      ["path", "views"],
+      ["page", "views"],
+    ] as [string, AudienceGrain][]) {
+      const stats = dimStats(dim, by);
+      panelTotals[dim] = stats.total;
+      panelSizes[dim] = stats.size;
+    }
 
     const pathRows = group(AUD_GROUPS.page, "views", "page", 16);
     const rawPaths = [...new Set(pathRows.map((r) => r.key.split("?")[0]))];
@@ -643,6 +702,7 @@ app.get("/api/audience/overview", (c) => {
       os: group("coalesce(os, 'unknown')", "sessions", "os"),
       country: group("coalesce(country, '??')", "sessions", "country"),
       screen: group("coalesce(screen, 'unknown')", "sessions", "screen"),
+      signature: group(AUD_GROUPS.signature, "sessions", "signature"),
       language: group("coalesce(language, 'unknown')", "sessions", "language"),
       depth: group(AUD_GROUPS.depth, "sessions", "depth"),
     };
@@ -731,9 +791,14 @@ app.get("/api/audience/series", (c) => {
   const { step, label } = pickStep(to - from);
   const groupParam = c.req.query("group") ?? "none";
   const group = AUD_GROUPS[groupParam] ? groupParam : "none";
+  const measureParam = c.req.query("measure");
+  const grain: AudienceGrain =
+    measureParam === "views" || measureParam === "sessions" || measureParam === "visits"
+      ? measureParam
+      : (SERIES_GRAINS[group] ?? "views");
 
   const body = memo(
-    `audse:${group}:${scope}:${where}:${params.join(",")}:${key}:${from}:${to}`,
+    `audse:${group}:${measureParam ?? "default"}:${scope}:${where}:${params.join(",")}:${key}:${from}:${to}`,
     () => {
     const first = Math.ceil(from / step) * step;
     const last = Math.floor(to / step) * step;
@@ -742,14 +807,39 @@ app.get("/api/audience/series", (c) => {
 
     if (group !== "none") {
       const expr = AUD_GROUPS[group];
-      const rows = q(
-        `select ${expr} as key, (ts_ms / ${step}) * ${step} as bucket, count(*) as count
-           from view where ts_ms >= ? and ts_ms <= ?${where}
-          group by 1, 2 order by 2`,
-        from,
-        to,
-        ...params,
-      );
+      const rows =
+        grain === "sessions"
+          ? q(
+              `select key, (start / ${step}) * ${step} as bucket, count(*) as count from (
+                 select ${expr} as key, session, min(ts_ms) as start
+                   from view
+                  where ts_ms >= ? and ts_ms <= ?${where} and session is not null
+                  group by 1, 2
+               ) group by 1, 2 order by 2`,
+              from,
+              to,
+              ...params,
+            )
+          : grain === "visits"
+            ? q(
+                `select key, (start / ${step}) * ${step} as bucket, count(*) as count from (
+                   select ${expr} as key, visit_id, min(ts_ms) as start
+                     from view
+                    where ts_ms >= ? and ts_ms <= ?${where} and visit_id is not null
+                    group by 1, 2
+                 ) group by 1, 2 order by 2`,
+                from,
+                to,
+                ...params,
+              )
+            : q(
+                `select ${expr} as key, (ts_ms / ${step}) * ${step} as bucket, count(*) as count
+                   from view where ts_ms >= ? and ts_ms <= ?${where}
+                  group by 1, 2 order by 2`,
+                from,
+                to,
+                ...params,
+              );
 
       const byKey = new Map<string, Map<number, number>>();
       const totals = new Map<string, number>();
@@ -781,7 +871,7 @@ app.get("/api/audience/series", (c) => {
       const self = inclusionSql(inc, group, op);
       const selfEx = exclusionSql(exc, group);
       const all = q(
-        `select ${AUD_GROUPS[group]} as key, count(*) as count
+        `select ${AUD_GROUPS[group]} as key, ${grainSql(grain)} as count
            from view where ts_ms >= ? and ts_ms <= ?${scopeSql}${self.sql}${selfEx.sql}
           group by 1 order by 2 desc, 1`,
         from,
@@ -795,6 +885,7 @@ app.get("/api/audience/series", (c) => {
         from,
         to,
         group,
+        measure: grain,
         categories: all.map((r) => ({ key: String(r.key), count: Number(r.count) })),
         interval: label,
         step,

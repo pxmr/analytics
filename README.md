@@ -28,8 +28,8 @@ Conceptually there are three grains (see [Screen guide](docs/screen.md)):
   whole visit; `latest_source` is the latest visit’s entry referrer.
 - **Action/pageview**: one `view` row per pageview (`ts_ms`, `service`, `path`,
   `query`, `title`, `referrer_*`). `path` and `query` are kept separate; Pages
-  and Top journeys group by full `path?query`, while the raw `path` filter
-  still selects the path alone.
+  groups by full `path?query`, while the raw `path` filter still selects the
+  path alone.
 
 The old Caddy log collector was retired; nothing reads `event` logs or writes
 `/var/lib/analytics/analytics.db`. Only the Umami-derived `view` database is in

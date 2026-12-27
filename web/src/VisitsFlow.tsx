@@ -1,32 +1,27 @@
-import { useMemo, useRef, useState } from "react";
-import { ChevronRight, Route, Workflow } from "lucide-react";
-import { colorOf, fmt, type AudienceVisits, type VisitPath } from "./api";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Workflow } from "lucide-react";
+import { colorOf, fmt, type AudienceVisits } from "./api";
 import { CardHeader } from "./CardHeader";
 import { ReferrerIcon } from "./referrers";
 
-const FLOW_STEPS = 5;
-const TOP_NODES = 6;
-const OTHER = "\u0000other";
 const NODE_W = 164;
 const COL_GAP = 44;
 const HEADER = 8;
 const FLOW_HEIGHT = 330;
-const NODE_GAP = 7;
-const MIN_NODE_H = 20;
+const NODE_H = 20;
+const NODE_GAP = 2;
 
-type ColumnEntry = { count: number; exits: number; continues: number };
+type ColumnEntry = { count: number; exits: number };
 
 type ColumnNode = {
   key: string;
   label: string;
   count: number;
   exits: number;
-  continues: number;
 };
 
 type FlowNode = ColumnNode & {
   id: string;
-  other: boolean;
   column: number;
   x: number;
   y: number;
@@ -39,98 +34,48 @@ type FlowLink = {
   d: string;
   width: number;
   color: string;
+  x1: number;
+  x2: number;
+  yMin: number;
+  yMax: number;
 };
 
 type Flow = {
   nodes: FlowNode[];
+  columns: FlowNode[][];
   links: FlowLink[];
   width: number;
   height: number;
-  continues: number;
 };
 
-/** Give every visible node a fair share of the column height, with a floor
- *  so one-visit nodes remain readable. */
-function layoutHeights(
-  counts: number[],
-  target: number,
-  gap: number,
-  minHeight: number,
-): number[] {
-  const n = counts.length;
-  if (!n) return [];
-  const usable = Math.max(target - gap * (n - 1), n * minHeight);
-  const order = counts
-    .map((count, i) => ({ count, i }))
-    .sort((a, b) => a.count - b.count || a.i - b.i);
-  const heights = new Array<number>(n).fill(0);
-  let remainingCount = counts.reduce((a, b) => a + b, 0) || 1;
-  let remainingHeight = usable;
-  for (let k = 0; k < order.length; k++) {
-    const { count, i } = order[k];
-    if (k === order.length - 1) {
-      heights[i] = remainingHeight;
-      break;
-    }
-    const share = (count / remainingCount) * remainingHeight;
-    const h = Math.max(minHeight, share);
-    heights[i] = h;
-    remainingHeight = Math.max(0, remainingHeight - h);
-    remainingCount = Math.max(0, remainingCount - count);
-  }
-  return heights;
+function maxPathSteps(data: AudienceVisits) {
+  return data.paths.reduce((max, path) => Math.max(max, path.paths.length), 1);
 }
 
-function collectColumns(data: AudienceVisits) {
-  const columns = FLOW_STEPS + 1;
+function collectColumns(data: AudienceVisits, steps: number) {
+  const columns = steps + 1;
   const counts: Map<string, ColumnEntry>[] = Array.from(
     { length: columns },
     () => new Map(),
   );
   for (const source of data.sources) {
-    counts[0].set(source.key, { count: source.count, exits: 0, continues: 0 });
+    counts[0].set(source.key, { count: source.count, exits: 0 });
   }
   for (const path of data.paths) {
-    const len = Math.min(path.paths.length, FLOW_STEPS);
+    const len = Math.min(path.paths.length, steps);
     for (let i = 0; i < len; i++) {
       const key = path.paths[i];
-      const entry = counts[i + 1].get(key) ?? { count: 0, exits: 0, continues: 0 };
+      const entry = counts[i + 1].get(key) ?? { count: 0, exits: 0 };
       entry.count += path.count;
       if (path.paths.length === i + 1) entry.exits += path.count;
-      if (i + 1 === FLOW_STEPS && path.paths.length > FLOW_STEPS) {
-        entry.continues += path.count;
-      }
       counts[i + 1].set(key, entry);
     }
   }
   return counts;
 }
 
-function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
-  const counts = collectColumns(data);
-  const visible: Set<string>[] = counts.map((column) => {
-    const sorted = [...column.entries()].sort(
-      (a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]),
-    );
-    return new Set(sorted.slice(0, showAll ? Infinity : TOP_NODES).map(([key]) => key));
-  });
-  const visibleKey = (column: number, key: string) =>
-    visible[column].has(key) ? key : OTHER;
-
-  const aggregate: Map<string, ColumnEntry>[] = Array.from(
-    { length: counts.length },
-    () => new Map(),
-  );
-  for (let column = 0; column < counts.length; column++) {
-    for (const [key, value] of counts[column]) {
-      const k = visibleKey(column, key);
-      const entry = aggregate[column].get(k) ?? { count: 0, exits: 0, continues: 0 };
-      entry.count += value.count;
-      entry.exits += value.exits;
-      entry.continues += value.continues;
-      aggregate[column].set(k, entry);
-    }
-  }
+function buildFlow(data: AudienceVisits, steps: number): Flow {
+  const counts = collectColumns(data, steps);
 
   type RawLink = {
     fromCol: number;
@@ -147,16 +92,14 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
     toKey: string,
     count: number,
   ) => {
-    const fk = visibleKey(fromCol, fromKey);
-    const tk = visibleKey(toCol, toKey);
-    const id = `${fromCol}:${fk}\u0001${toCol}:${tk}`;
+    const id = `${fromCol}:${fromKey}\u0001${toCol}:${toKey}`;
     const existing = linkMap.get(id);
     if (existing) existing.count += count;
-    else linkMap.set(id, { fromCol, fromKey: fk, toCol, toKey: tk, count });
+    else linkMap.set(id, { fromCol, fromKey, toCol, toKey, count });
   };
   for (const entry of data.entries) addLink(0, entry.source, 1, entry.target, entry.count);
   for (const path of data.paths) {
-    const len = Math.min(path.paths.length, FLOW_STEPS);
+    const len = Math.min(path.paths.length, steps);
     for (let i = 0; i + 1 < len; i++) {
       addLink(i + 1, path.paths[i], i + 2, path.paths[i + 1], path.count);
     }
@@ -164,54 +107,34 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
 
   const width = counts.length * NODE_W + (counts.length - 1) * COL_GAP;
   const nodes: FlowNode[] = [];
+  const columns: FlowNode[][] = Array.from({ length: counts.length }, () => []);
   const positions = new Map<string, FlowNode>();
 
   for (let column = 0; column < counts.length; column++) {
-    const keys = [...aggregate[column].keys()].sort((a, b) => {
-      if (a === OTHER) return 1;
-      if (b === OTHER) return -1;
-      return (
-        (aggregate[column].get(b)?.count ?? 0) -
-          (aggregate[column].get(a)?.count ?? 0) || a.localeCompare(b)
-      );
-    });
-    const values = keys.map((key) => aggregate[column].get(key)!);
-    const nodeGap = showAll ? 2 : NODE_GAP;
-    const heights = showAll
-      ? values.map(() => 20)
-      : layoutHeights(
-          values.map((v) => v.count),
-          FLOW_HEIGHT,
-          NODE_GAP,
-          MIN_NODE_H,
-        );
+    const keys = [...counts[column].entries()]
+      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+      .map(([key]) => key);
     let y = HEADER;
-    keys.forEach((key, i) => {
-      const value = values[i];
-      const other = key === OTHER;
+    for (const key of keys) {
+      const value = counts[column].get(key)!;
       const id = `c${column}:${key}`;
       const node: FlowNode = {
         id,
         key,
-        label: other
-          ? column === 0
-            ? "other sources"
-            : "other pages"
-          : key || "(unknown)",
+        label: key || "(unknown)",
         count: value.count,
         exits: value.exits,
-        continues: value.continues,
-        other,
         column,
         x: column * (NODE_W + COL_GAP),
         y,
-        h: heights[i],
-        color: other ? "#3f3f46" : colorOf(key, column),
+        h: NODE_H,
+        color: colorOf(key, column),
       };
       nodes.push(node);
+      columns[column].push(node);
       positions.set(id, node);
-      y += heights[i] + nodeGap;
-    });
+      y += NODE_H + NODE_GAP;
+    }
   }
 
   const rawLinks = [...linkMap.values()];
@@ -264,22 +187,98 @@ function buildFlow(data: AudienceVisits, showAll: boolean): Flow {
     const x1 = from.x + NODE_W;
     const x2 = to.x;
     const mid = (x1 + x2) / 2;
+    const pad = 20;
     return {
       id: `${i}`,
       d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`,
       width: Math.max(1, Math.min(18, (link.count / maxLink) * 18)),
       color: to.color,
+      x1,
+      x2,
+      yMin: Math.min(y1, y2) - pad,
+      yMax: Math.max(y1, y2) + pad,
     };
   });
 
-  const continues = data.paths
-    .filter((p) => p.paths.length > FLOW_STEPS)
-    .reduce((sum, p) => sum + p.count, 0);
   const height = Math.max(HEADER + FLOW_HEIGHT, ...nodes.map((n) => n.y + n.h)) + 8;
-  return { nodes, links, width, height, continues };
+  return { nodes, columns, links, width, height };
 }
 
-export function VisitsFlow({
+/** Each column is already sorted vertically, so intersect it with the
+ *  viewport using binary search instead of scanning every node on scroll. */
+function visibleNodesIn(
+  columns: FlowNode[][],
+  top: number,
+  bottom: number,
+  left: number,
+  right: number,
+) {
+  const visible: FlowNode[] = [];
+  for (const column of columns) {
+    const first = column[0];
+    if (!first || first.x + NODE_W < left || first.x > right) continue;
+    let lo = 0;
+    let hi = column.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (column[mid].y + column[mid].h < top) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < column.length && column[i].y <= bottom; i++) {
+      visible.push(column[i]);
+    }
+  }
+  return visible;
+}
+
+const FlowNodeView = memo(function FlowNodeView({
+  node,
+  onSelectPage,
+  onSelectReferrer,
+}: {
+  node: FlowNode;
+  onSelectPage: (path: string) => void;
+  onSelectReferrer: (source: string) => void;
+}) {
+  const style = {
+    left: node.x,
+    top: node.y,
+    width: NODE_W,
+    height: node.h,
+    borderLeft: `2px solid ${node.color}`,
+  };
+  const inner = (
+    <>
+      {node.column === 0 && (
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+          <ReferrerIcon domain={node.key} size={14} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate text-fg/90">{node.label}</span>
+      <span className="shrink-0 text-faint">{fmt(node.count)}</span>
+    </>
+  );
+  const className =
+    "flex items-center gap-1 overflow-hidden rounded-[2px] border border-line-2 bg-panel-2 px-2 text-left font-mono text-[13px] leading-none";
+  const detail = `${node.label} · ${fmt(node.count)} visits${
+    node.exits ? ` · ${fmt(node.exits)} exits` : ""
+  }${node.column === 0 ? " · filter referrer" : " · filter page"}`;
+  return (
+    <button
+      type="button"
+      className={`${className} absolute hover:bg-line focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent`}
+      style={style}
+      title={detail}
+      onClick={() =>
+        node.column === 0 ? onSelectReferrer(node.key) : onSelectPage(node.key)
+      }
+    >
+      {inner}
+    </button>
+  );
+});
+
+export const VisitsFlow = memo(function VisitsFlow({
   data,
   onSelectPage,
   onSelectReferrer,
@@ -288,29 +287,131 @@ export function VisitsFlow({
   onSelectPage: (path: string) => void;
   onSelectReferrer: (source: string) => void;
 }) {
-  const [scrollTop, setScrollTop] = useState(0);
+  const [viewport, setViewport] = useState({
+    top: 0,
+    left: 0,
+    width: 1200,
+    height: 620,
+  });
+  const scrollRef = useRef<HTMLDivElement>(null);
   const scrollFrame = useRef<number | null>(null);
-  const flow = useMemo(() => (data ? buildFlow(data, true) : null), [data]);
-  const batchedLinks = useMemo(() => {
-    if (!flow) return [];
+  const latest = useRef(viewport);
+
+  const steps = useMemo(() => (data ? maxPathSteps(data) : 1), [data]);
+  const flow = useMemo(
+    () => (data ? buildFlow(data, steps) : null),
+    [data, steps],
+  );
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) {
+      el.scrollTop = 0;
+      el.scrollLeft = 0;
+    }
+    const next = {
+      top: 0,
+      left: 0,
+      width: el?.clientWidth || 1200,
+      height: el?.clientHeight || 620,
+    };
+    latest.current = next;
+    setViewport(next);
+  }, [data]);
+
+  const hasFlow = !!flow;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !hasFlow) return;
+    const measure = () => {
+      const next = {
+        ...latest.current,
+        top: el.scrollTop,
+        left: el.scrollLeft,
+        width: el.clientWidth,
+        height: el.clientHeight,
+      };
+      latest.current = next;
+      setViewport((prev) =>
+        prev.top === next.top &&
+        prev.left === next.left &&
+        prev.width === next.width &&
+        prev.height === next.height
+          ? prev
+          : next,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (scrollFrame.current !== null) {
+        cancelAnimationFrame(scrollFrame.current);
+        scrollFrame.current = null;
+      }
+    };
+  }, [hasFlow]);
+
+  const linkPad = 180;
+  const linkLeft = flow ? Math.max(0, viewport.left - linkPad) : 0;
+  const linkRight = flow
+    ? Math.min(flow.width, viewport.left + viewport.width + linkPad)
+    : 0;
+  const linkTop = flow ? Math.max(0, viewport.top - linkPad) : 0;
+  const linkBottom = flow
+    ? Math.min(flow.height, viewport.top + viewport.height + linkPad)
+    : 0;
+
+  const linkView = useMemo(() => {
+    if (!flow) {
+      return {
+        left: 0,
+        top: 0,
+        width: 1,
+        height: 1,
+        paths: [] as { width: number; d: string }[],
+      };
+    }
     const buckets = new Map<number, string[]>();
     for (const link of flow.links) {
+      if (
+        link.x2 < linkLeft ||
+        link.x1 > linkRight ||
+        link.yMax < linkTop ||
+        link.yMin > linkBottom
+      ) {
+        continue;
+      }
       const width = Math.max(1, Math.round(link.width));
       const bucket = buckets.get(width);
       if (bucket) bucket.push(link.d);
       else buckets.set(width, [link.d]);
     }
-    return [...buckets.entries()].map(([width, parts]) => ({
-      width,
-      d: parts.join(" "),
-    }));
-  }, [flow]);
+    return {
+      left: linkLeft,
+      top: linkTop,
+      width: Math.max(1, linkRight - linkLeft),
+      height: Math.max(1, linkBottom - linkTop),
+      paths: [...buckets.entries()].map(([width, parts]) => ({
+        width,
+        d: parts.join(" "),
+      })),
+    };
+  }, [flow, linkLeft, linkRight, linkTop, linkBottom]);
+
   if (!data || !flow) return null;
 
-  const viewTop = Math.max(0, scrollTop - 200);
-  const viewBottom = scrollTop + 900;
-  const visibleNodes = flow.nodes.filter(
-    (node) => node.y + node.h >= viewTop && node.y <= viewBottom,
+  const viewTop = Math.max(0, viewport.top - 140);
+  const viewBottom = viewport.top + viewport.height + 140;
+  const viewLeft = Math.max(0, viewport.left - 160);
+  const viewRight = viewport.left + viewport.width + 160;
+  const visibleNodes = visibleNodesIn(
+    flow.columns,
+    viewTop,
+    viewBottom,
+    viewLeft,
+    viewRight,
   );
 
   return (
@@ -318,25 +419,42 @@ export function VisitsFlow({
       <CardHeader icon={Workflow} title="visit flow" />
       <section className="rounded border border-line bg-panel">
         <div
+          ref={scrollRef}
           className="max-h-[620px] overflow-auto px-2 pt-2 pb-2"
           onScroll={(e) => {
-            const top = e.currentTarget.scrollTop;
+            const el = e.currentTarget;
+            latest.current = {
+              ...latest.current,
+              top: el.scrollTop,
+              left: el.scrollLeft,
+              width: el.clientWidth,
+              height: el.clientHeight,
+            };
             if (scrollFrame.current !== null) return;
             scrollFrame.current = requestAnimationFrame(() => {
               scrollFrame.current = null;
-              setScrollTop(top);
+              const next = latest.current;
+              setViewport((prev) =>
+                prev.top === next.top &&
+                prev.left === next.left &&
+                prev.width === next.width &&
+                prev.height === next.height
+                  ? prev
+                  : next,
+              );
             });
           }}
         >
           <div className="relative" style={{ width: flow.width, height: flow.height }}>
             <svg
-              className="pointer-events-none absolute inset-0"
-              width={flow.width}
-              height={flow.height}
-              viewBox={`0 0 ${flow.width} ${flow.height}`}
+              className="pointer-events-none absolute"
+              style={{ left: linkView.left, top: linkView.top }}
+              width={linkView.width}
+              height={linkView.height}
+              viewBox={`${linkView.left} ${linkView.top} ${linkView.width} ${linkView.height}`}
               aria-hidden="true"
             >
-              {batchedLinks.map((link) => (
+              {linkView.paths.map((link) => (
                 <path
                   key={link.width}
                   d={link.d}
@@ -347,150 +465,17 @@ export function VisitsFlow({
                 />
               ))}
             </svg>
-            {visibleNodes.map((node) => {
-              const style = {
-                left: node.x,
-                top: node.y,
-                width: NODE_W,
-                height: node.h,
-                borderLeft: `2px solid ${node.color}`,
-              };
-              const inner = (
-                <>
-                  {node.column === 0 && !node.other && (
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                      <ReferrerIcon domain={node.key} size={14} />
-                    </span>
-                  )}
-                  <span
-                    className={`min-w-0 flex-1 truncate ${
-                      node.other ? "text-faint" : "text-fg/90"
-                    }`}
-                  >
-                    {node.label}
-                  </span>
-                  <span className="shrink-0 text-faint">{fmt(node.count)}</span>
-                </>
-              );
-              const className =
-                "flex items-center gap-1 overflow-hidden rounded-[2px] border border-line-2 bg-panel-2 px-2 text-left font-mono text-[13px] leading-none";
-              const detail = `${node.label} · ${fmt(node.count)} visits${
-                node.exits ? ` · ${fmt(node.exits)} exits` : ""
-              }${node.continues ? ` · ${fmt(node.continues)} continue` : ""}${
-                node.other
-                  ? ""
-                  : node.column === 0
-                    ? " · filter referrer"
-                    : " · filter page"
-              }`;
-              return node.other ? (
-                <div
-                  key={node.id}
-                  className={`${className} absolute`}
-                  style={style}
-                  title={detail}
-                >
-                  {inner}
-                </div>
-              ) : (
-                <button
-                  key={node.id}
-                  type="button"
-                  className={`${className} absolute hover:bg-line focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent`}
-                  style={style}
-                  title={detail}
-                  onClick={() =>
-                    node.column === 0 ? onSelectReferrer(node.key) : onSelectPage(node.key)
-                  }
-                >
-                  {inner}
-                </button>
-              );
-            })}
+            {visibleNodes.map((node) => (
+              <FlowNodeView
+                key={node.id}
+                node={node}
+                onSelectPage={onSelectPage}
+                onSelectReferrer={onSelectReferrer}
+              />
+            ))}
           </div>
         </div>
       </section>
-      <div className="px-[13px] pt-1.5 font-mono text-[13px] text-faint">
-        all pages per step
-        {flow.continues
-          ? ` · ${fmt(flow.continues)} visits continue beyond page ${FLOW_STEPS}`
-          : ""}
-      </div>
     </div>
   );
-}
-
-function TopJourneys({
-  paths,
-  pathCount,
-  onSelectPage,
-}: {
-  paths: VisitPath[];
-  pathCount: number;
-  onSelectPage: (path: string) => void;
-}) {
-  const fullPath = (page: string, query: string | null | undefined) =>
-    query ? `${page}?${query}` : page;
-  const all = paths;
-  const max = Math.max(1, ...paths.map((p) => p.count));
-  return (
-    <div className="flex flex-col">
-      <CardHeader icon={Route} title="top journeys" />
-      <section className="rounded border border-line bg-panel">
-      <div className="px-3 py-2">
-        <div className="flex items-center gap-2 border-b border-line pb-1 font-mono text-[13px] tracking-widest text-faint uppercase">
-          <span className="min-w-0 flex-1">path</span>
-          <span className="w-20 text-right">visits</span>
-          <span className="w-24 text-right">pageviews</span>
-        </div>
-        <div className="max-h-[360px] overflow-y-auto">
-          {all.length === 0 && (
-            <p className="py-6 text-center font-mono text-[13px] text-faint">no journeys</p>
-          )}
-          {all.map((path, i) => (
-            <div
-              key={`${path.paths.join("\u0000")}:${(path.queries ?? []).join("\u0000")}:${i}`}
-              className="relative flex items-center gap-2 border-b border-line/50 py-[5px] last:border-0"
-            >
-              <div
-                className="absolute inset-y-[4px] left-0 rounded-sm bg-line/50"
-                style={{ width: `${Math.max(1, (path.count / max) * 100)}%` }}
-              />
-              <div className="relative z-10 flex min-w-0 flex-1 flex-wrap items-center gap-1 font-mono text-[13px]">
-                {path.paths.map((page, j) => {
-                  const label = fullPath(page || "(unknown)", path.queries?.[j]);
-                  return (
-                    <span key={`${page}:${j}`} className="flex items-center gap-1">
-                      {j > 0 && (
-                        <ChevronRight
-                          size={14}
-                          strokeWidth={1.75}
-                          className="shrink-0 text-faint"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <button
-                        onClick={() => onSelectPage(page)}
-                        title={`${label} · filter page: ${page}`}
-                        className="max-w-[360px] truncate rounded px-0.5 text-left text-fg/90 hover:bg-panel-2 hover:text-accent"
-                      >
-                        {label}
-                      </button>
-                    </span>
-                  );
-                })}
-              </div>
-              <span className="relative z-10 w-20 shrink-0 text-right font-mono text-[13px] whitespace-nowrap text-fg/80">
-                {fmt(path.count)} {path.count === 1 ? "visit" : "visits"}
-              </span>
-              <span className="relative z-10 w-24 shrink-0 text-right font-mono text-[13px] whitespace-nowrap text-faint">
-                {fmt(path.views)} {path.views === 1 ? "pageview" : "pageviews"}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-      </section>
-    </div>
-  );
-}
+});

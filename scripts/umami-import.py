@@ -43,7 +43,8 @@ CREATE TABLE view (
   city            TEXT,
   distinct_id     TEXT,
   entry_referrer  TEXT,
-  depth           INTEGER
+  depth           INTEGER,
+  signature       TEXT
 );
 CREATE INDEX IF NOT EXISTS view_ts          ON view (ts_ms);
 CREATE INDEX IF NOT EXISTS view_service_ts  ON view (service, ts_ms);

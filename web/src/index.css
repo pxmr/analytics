@@ -20,6 +20,10 @@ body,
   height: 100%;
 }
 
+:root {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   background: var(--color-ink);
@@ -41,6 +45,9 @@ body {
   background: #2e2e34;
   border-radius: 6px;
   border: 2px solid var(--color-ink);
+}
+::-webkit-scrollbar-corner {
+  background: var(--color-panel);
 }
 
 .uplot {

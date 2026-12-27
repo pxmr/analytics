@@ -48,9 +48,8 @@ Ordered by what unblocks the most. Nothing here is a bug; the app works.
 - Country, screen and language splits are long-tail. Panels render every value
   in one scrollable state (no show-all/collapse toggle); the chart remains
   uncapped.
-- Visit flow shows the first five page steps; visits longer than five pages are
-  summarized by the `continue beyond page 5` footer count. Bounce and session
-  depth are session-level; visit-level bounce/depth is not implemented.
+- Visit flow shows every page step; nodes and links are virtualized on both
+  axes.
 - Buckets are UTC-aligned; a "day" runs 00:00–24:00 UTC, which shows as 01:00
   in Europe/Paris. Aligning to local time means handling DST.
 - The analytics GHCR package is public so the host can pull it without

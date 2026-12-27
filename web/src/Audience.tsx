@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   AppWindow,
   Building2,
@@ -14,6 +14,7 @@ import {
   Ratio,
   Route,
   Search,
+  ShieldCheck,
   Type,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import {
   type Filter,
   type Filters,
   type IncludeOp,
+  type Measure,
 } from "./api";
 import {
   CountryIcon,
@@ -48,12 +50,22 @@ import { languageLabel } from "./languages";
 import { CardHeader } from "./CardHeader";
 import { Chart } from "./Chart";
 import { SessionsExplorer } from "./SessionsExplorer";
+import { SignatureStatusIcon, signatureLabel } from "./SignatureBadge";
+import { VirtualList } from "./VirtualList";
 import { VisitsFlow } from "./VisitsFlow";
 import { PRESETS, type PresetId } from "./time";
 
+const ROW_HEIGHT = 26;
+const EMPTY_SELECTED: string[] = [];
+const renderDeviceIcon = (key: string) => <DeviceIcon device={key} />;
+const renderBrowserIcon = (key: string) => <BrowserIcon value={key} />;
+const renderOsIcon = (key: string) => <OsIcon value={key} />;
+const renderCountryIcon = (key: string) => <CountryIcon code={key} />;
+const renderScreenIcon = (key: string) => <ScreenIcon value={key} />;
+const renderSignatureIcon = (key: string) => <SignatureStatusIcon state={key} />;
+
 const GROUPS: { id: AudienceGroup; label: string; icon: LucideIcon }[] = [
   { id: "service", label: "service", icon: Layers },
-  { id: "none", label: "views / sessions", icon: ChartLine },
   { id: "country", label: "country", icon: Globe },
   { id: "device", label: "device", icon: MonitorSmartphone },
   { id: "browser", label: "browser", icon: AppWindow },
@@ -62,12 +74,27 @@ const GROUPS: { id: AudienceGroup; label: string; icon: LucideIcon }[] = [
   { id: "referrer", label: "referrer", icon: ExternalLink },
   { id: "path", label: "page", icon: FileText },
   { id: "screen", label: "screen", icon: Ratio },
+  { id: "signature", label: "signature", icon: ShieldCheck },
   { id: "query", label: "query string", icon: Search },
   { id: "city", label: "city", icon: Building2 },
   { id: "region", label: "region", icon: Map },
   { id: "referrer_path", label: "referrer path", icon: Route },
   { id: "title", label: "page title", icon: Type },
 ];
+
+const MEASURES: { id: Measure; label: string }[] = [
+  { id: "sessions", label: "sessions" },
+  { id: "visits", label: "visits" },
+  { id: "views", label: "views" },
+];
+
+function defaultMeasureFor(group: AudienceGroup): Measure {
+  if (group === "referrer" || group === "referrer_path") return "visits";
+  if (group === "path" || group === "query" || group === "title") {
+    return "views";
+  }
+  return "sessions";
+}
 
 type Props = {
   from: number;
@@ -102,11 +129,16 @@ export function Audience({
   const [overview, setOverview] = useState<AudienceOverview | null>(null);
   const [series, setSeries] = useState<AudienceSeries | null>(null);
   const [visits, setVisits] = useState<AudienceVisits | null>(null);
-  const [filters, setFilters] = useState<Filters>({});
+  const [filters, setFilters] = useState<Filters>(() => ({
+    signature: { values: ["coherent"], not: false },
+  }));
   const [op, setOp] = useState<IncludeOp>("and");
   const [group, setGroup] = useState<AudienceGroup>("service");
+  const [measure, setMeasure] = useState<Measure>(() => defaultMeasureFor("service"));
   const [stacked, setStacked] = useState(false);
-  const [hiddenMeasures, setHiddenMeasures] = useState<Set<string>>(new Set());
+  const [hiddenMeasures, setHiddenMeasures] = useState<Set<string>>(
+    () => new Set(["views", "visits"]),
+  );
   const filtersKey = JSON.stringify(filters);
   const loadPanel = useCallback(
     (dim: string, signal?: AbortSignal) =>
@@ -118,7 +150,15 @@ export function Audience({
     const ac = new AbortController();
     Promise.all([
       api.audienceOverview(from, to, filters, op, ac.signal),
-      api.audienceSeries(from, to, group, filters, op, ac.signal),
+      api.audienceSeries(
+        from,
+        to,
+        group,
+        filters,
+        op,
+        group === "none" ? undefined : measure,
+        ac.signal,
+      ),
     ])
       .then(([o, s]) => {
         setOverview(o);
@@ -128,7 +168,7 @@ export function Audience({
     return () => ac.abort();
     // filters is serialised: its identity changes on every toggle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to, group, filtersKey, op]);
+  }, [from, to, group, measure, filtersKey, op]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -142,16 +182,19 @@ export function Audience({
 
   /** A panel or legend click selects a value. The dimension's polarity decides
    *  whether that selection includes or excludes it. */
-  const toggleValue = (dim: string, value: string) =>
-    setFilters((prev) => {
-      const next = { ...prev };
-      const current = next[dim] ?? { values: [], not: false };
-      const values = new Set(current.values);
-      values.has(value) ? values.delete(value) : values.add(value);
-      if (values.size === 0) delete next[dim];
-      else next[dim] = { ...current, values: [...values] };
-      return next;
-    });
+  const toggleValue = useCallback(
+    (dim: string, value: string) =>
+      setFilters((prev) => {
+        const next = { ...prev };
+        const current = next[dim] ?? { values: [], not: false };
+        const values = new Set(current.values);
+        values.has(value) ? values.delete(value) : values.add(value);
+        if (values.size === 0) delete next[dim];
+        else next[dim] = { ...current, values: [...values] };
+        return next;
+      }),
+    [],
+  );
 
   const toggleMeasure = (name: string) => {
     if (!series) return;
@@ -170,15 +213,32 @@ export function Audience({
     });
   };
 
-  const togglePolarity = (dim: string) =>
-    setFilters((prev) => {
-      const current = prev[dim];
-      if (!current) return prev;
-      return { ...prev, [dim]: { ...current, not: !current.not } };
-    });
+  const togglePolarity = useCallback(
+    (dim: string) =>
+      setFilters((prev) => {
+        const current = prev[dim];
+        if (!current) return prev;
+        return { ...prev, [dim]: { ...current, not: !current.not } };
+      }),
+    [],
+  );
 
-  const clearFilters = () => setFilters({});
+  const clearFilters = useCallback(() => setFilters({}), []);
   const hasFilters = Object.keys(filters).length > 0;
+  const onSelectPage = useCallback(
+    (path: string) => toggleValue("path", path),
+    [toggleValue],
+  );
+  const onSelectReferrer = useCallback(
+    (source: string) => toggleValue("referrer", source),
+    [toggleValue],
+  );
+
+  const selectGroup = (next: AudienceGroup) => {
+    if (next === group) return;
+    setGroup(next);
+    setMeasure(defaultMeasureFor(next));
+  };
 
   /** Raw tokens stay the filter keys; the screen shows what they mean. */
   const displayValue = (dim: string, value: string) =>
@@ -194,13 +254,15 @@ export function Audience({
               ? deviceLabel(value)
               : dim === "screen"
                 ? screenLabel(value)
-                : dim === "depth"
-                  ? value === "unknown"
-                    ? "unknown"
-                    : Number(value) === 1
-                      ? "1 page"
-                      : `${value} pages`
-                  : value;
+                : dim === "signature"
+                  ? signatureLabel(value)
+                  : dim === "depth"
+                    ? value === "unknown"
+                      ? "unknown"
+                      : Number(value) === 1
+                        ? "1 page"
+                        : `${value} pages`
+                    : value;
 
   const legend: { name: string; count: number; selected: boolean }[] = (() => {
     if (!series) return [];
@@ -321,6 +383,32 @@ export function Audience({
               </button>
             </span>
           )}
+          <span className="pl-2">
+            <button
+              onClick={() => setGroup("none")}
+              className={`rounded px-2 py-0.5  ${
+                group === "none" ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              measures
+            </button>
+          </span>
+          {group !== "none" && (
+            <span className="flex items-center gap-0.5 pl-2">
+              <span className="text-faint">measure</span>
+              {MEASURES.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setMeasure(m.id)}
+                  className={`rounded px-1.5 py-0.5  ${
+                    measure === m.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </span>
+          )}
         </div>
       </div>
 
@@ -328,15 +416,23 @@ export function Audience({
         <Kpi label="visitors" value={fmt(t?.sessions ?? 0)} />
         <Kpi label="visits" value={fmt(t?.visits ?? 0)} />
         <Kpi label="views" value={fmt(t?.views ?? 0)} />
-        <Kpi label="bounce rate" value={pct(t?.bounces ?? 0, t?.sessions ?? 0)} />
-        <Kpi label="visit duration" value={fmtDuration(t?.visitDuration ?? 0)} />
+        <Kpi
+          label="bounce rate"
+          value={pct(t?.bounces ?? 0, t?.visits ?? 0)}
+          hint={`one-page visits / visits (${fmt(t?.bounces ?? 0)} / ${fmt(t?.visits ?? 0)})`}
+        />
+        <Kpi
+          label="visit duration"
+          value={fmtDuration(t?.visitDuration ?? 0)}
+          hint="average first-to-last pageview per visit; one-page visits count as 0"
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-0.5 border-b border-line py-1.5">
         {GROUPS.map((g) => (
           <button
             key={g.id}
-            onClick={() => setGroup(g.id)}
+            onClick={() => selectGroup(g.id)}
             className={`flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[13px] whitespace-nowrap  ${
               group === g.id ? "bg-panel-2 text-fg" : "text-muted hover:text-fg"
             }`}
@@ -358,7 +454,11 @@ export function Audience({
       </div>
 
       <div className="mt-2 flex flex-col">
-        <CardHeader icon={ChartLine} title="chart" />
+        <CardHeader icon={ChartLine} title="chart">
+          {group !== "none" && series?.measure && (
+            <span className="font-mono text-[13px] text-faint">{series.measure}</span>
+          )}
+        </CardHeader>
         <section className="rounded border border-line bg-panel px-2 pt-2">
           <Chart
             data={chartData}
@@ -376,7 +476,9 @@ export function Audience({
                         ? deviceLabel
                         : group === "screen"
                           ? screenLabel
-                          : undefined
+                          : group === "signature"
+                            ? signatureLabel
+                            : undefined
             }
             stacked={stacked && group !== "none"}
             onZoom={onZoom}
@@ -504,11 +606,11 @@ export function Audience({
             size={overview?.panelSizes?.device}
             loadAll={loadPanel}
             dim="device"
-            selected={filters.device?.values ?? []}
+            selected={filters.device?.values}
             not={filters.device?.not ?? false}
             onSelect={toggleValue}
             label={deviceLabel}
-            icon={(k) => <DeviceIcon device={k} />}
+            icon={renderDeviceIcon}
           />
           <Panel
             title="browsers"
@@ -518,11 +620,11 @@ export function Audience({
             size={overview?.panelSizes?.browser}
             loadAll={loadPanel}
             dim="browser"
-            selected={filters.browser?.values ?? []}
+            selected={filters.browser?.values}
             not={filters.browser?.not ?? false}
             onSelect={toggleValue}
             label={browserLabel}
-            icon={(k) => <BrowserIcon value={k} />}
+            icon={renderBrowserIcon}
           />
           <Panel
             title="operating systems"
@@ -532,11 +634,11 @@ export function Audience({
             size={overview?.panelSizes?.os}
             loadAll={loadPanel}
             dim="os"
-            selected={filters.os?.values ?? []}
+            selected={filters.os?.values}
             not={filters.os?.not ?? false}
             onSelect={toggleValue}
             label={osLabel}
-            icon={(k) => <OsIcon value={k} />}
+            icon={renderOsIcon}
           />
           <Panel
             title="countries"
@@ -546,11 +648,11 @@ export function Audience({
             size={overview?.panelSizes?.country}
             loadAll={loadPanel}
             dim="country"
-            selected={filters.country?.values ?? []}
+            selected={filters.country?.values}
             not={filters.country?.not ?? false}
             onSelect={toggleValue}
             label={countryLabel}
-            icon={(k) => <CountryIcon code={k} />}
+            icon={renderCountryIcon}
           />
           <Panel
             title="screens"
@@ -560,11 +662,11 @@ export function Audience({
             size={overview?.panelSizes?.screen}
             loadAll={loadPanel}
             dim="screen"
-            selected={filters.screen?.values ?? []}
+            selected={filters.screen?.values}
             not={filters.screen?.not ?? false}
             onSelect={toggleValue}
             label={screenLabel}
-            icon={(k) => <ScreenIcon value={k} />}
+            icon={renderScreenIcon}
           />
           <Panel
             title="languages"
@@ -574,10 +676,24 @@ export function Audience({
             size={overview?.panelSizes?.language}
             loadAll={loadPanel}
             dim="language"
-            selected={filters.language?.values ?? []}
+            selected={filters.language?.values}
             not={filters.language?.not ?? false}
             onSelect={toggleValue}
             label={languageLabel}
+          />
+          <Panel
+            title="signature check"
+            headingIcon={ShieldCheck}
+            rows={overview?.signature ?? []}
+            total={overview?.panelTotals?.signature ?? 0}
+            size={overview?.panelSizes?.signature}
+            loadAll={loadPanel}
+            dim="signature"
+            selected={filters.signature?.values}
+            not={filters.signature?.not ?? false}
+            onSelect={toggleValue}
+            label={signatureLabel}
+            icon={renderSignatureIcon}
           />
         </div>
       </div>
@@ -588,8 +704,8 @@ export function Audience({
         </h2>
         <VisitsFlow
           data={visits}
-          onSelectPage={(path) => toggleValue("path", path)}
-          onSelectReferrer={(source) => toggleValue("referrer", source)}
+          onSelectPage={onSelectPage}
+          onSelectReferrer={onSelectReferrer}
         />
         <Pages
           rows={overview?.paths ?? []}
@@ -597,7 +713,7 @@ export function Audience({
           size={overview?.panelSizes?.page}
           loadAll={loadPanel}
           dim="page"
-          selected={filters.page?.values ?? []}
+          selected={filters.page?.values}
           not={filters.page?.not ?? false}
           onSelect={toggleValue}
         />
@@ -657,9 +773,17 @@ function FilterChip({
   );
 }
 
-function Kpi({ label, value }: { label: string; value: string }) {
+function Kpi({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
-    <div className="bg-ink px-4 py-3">
+    <div className="bg-ink px-4 py-3" title={hint}>
       <div className="font-mono text-[13px] tracking-widest text-muted uppercase">{label}</div>
       <div className="mt-1 text-2xl font-medium tracking-tight">{value}</div>
     </div>
@@ -692,11 +816,118 @@ function useFullPanel(
   return { data, loading };
 }
 
-function Panel({
+const PanelRow = memo(function PanelRow({
+  row,
+  max,
+  total,
+  selectedValues,
+  dim,
+  not,
+  icon,
+  label,
+  onSelect,
+}: {
+  row: CountRow;
+  max: number;
+  total: number;
+  selectedValues: string[];
+  dim?: string;
+  not: boolean;
+  icon?: (key: string) => ReactNode;
+  label?: (key: string) => string;
+  onSelect?: (dim: string, value: string) => void;
+}) {
+  const active = dim ? selectedValues.includes(row.key) : false;
+  const dimmed = selectedValues.length > 0 && !active && !not;
+  const Row = onSelect ? "button" : "div";
+  return (
+    <Row
+      onClick={onSelect ? () => onSelect(dim!, row.key) : undefined}
+      className={`relative flex h-full w-full items-center gap-2 text-left ${
+        onSelect ? "hover:bg-panel-2" : ""
+      } ${dimmed ? "opacity-40" : ""}`}
+    >
+      <div
+        className={`absolute inset-y-[3px] right-0 ${icon ? "left-6" : "left-0"}`}
+      >
+        <div
+          className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
+          style={{ width: `${Math.max(1, (row.count / max) * 100)}%` }}
+        />
+      </div>
+      {icon && (
+        <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center text-fg select-none">
+          {icon(row.key)}
+        </span>
+      )}
+      <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[13px] text-fg/90">
+        {label ? label(row.key) : row.key === "??" ? "unknown" : row.key}
+      </span>
+      <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[13px] text-fg/80">
+        {fmt(row.count)}
+      </span>
+      <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[13px] text-faint">
+        {pct(row.count, total)}
+      </span>
+    </Row>
+  );
+});
+
+const PagesRow = memo(function PagesRow({
+  row,
+  max,
+  total,
+  selectedValues,
+  dim,
+  not,
+  onSelect,
+}: {
+  row: CountRow & { title: string | null };
+  max: number;
+  total: number;
+  selectedValues: string[];
+  dim?: string;
+  not: boolean;
+  onSelect?: (dim: string, value: string) => void;
+}) {
+  const active = dim ? selectedValues.includes(row.key) : false;
+  const dimmed = selectedValues.length > 0 && !active && !not;
+  const Row = onSelect ? "button" : "div";
+  return (
+    <Row
+      onClick={onSelect ? () => onSelect(dim!, row.key) : undefined}
+      className={`relative flex h-full w-full items-center gap-2 text-left ${
+        onSelect ? "hover:bg-panel-2" : ""
+      } ${dimmed ? "opacity-40" : ""}`}
+    >
+      <div className="absolute inset-y-[3px] right-0 left-0">
+        <div
+          className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
+          style={{ width: `${Math.max(1, (row.count / max) * 100)}%` }}
+        />
+      </div>
+      <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[13px] text-fg/90">
+        {row.key}
+      </span>
+      <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[13px] text-faint">
+        {row.title ?? ""}
+      </span>
+      <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[13px] text-fg/80">
+        {fmt(row.count)}
+      </span>
+      <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[13px] text-faint">
+        {pct(row.count, total)}
+      </span>
+    </Row>
+  );
+});
+
+const Panel = memo(function Panel({
   title,
   headingIcon,
   rows,
   total,
+  size,
   loadAll,
   sortRows,
   limit = 10,
@@ -722,7 +953,9 @@ function Panel({
   not?: boolean;
   onSelect?: (dim: string, value: string) => void;
 }) {
-  const { data } = useFullPanel(dim, loadAll, true);
+  // When the overview already carries every value, don't refetch the panel.
+  const needsFull = size === undefined || size > rows.length;
+  const { data } = useFullPanel(dim, loadAll, needsFull);
   const order = (rs: CountRow[]) => (sortRows ? sortRows(rs) : rs);
 
   // A missing value is pinned last, so reserve the final row for it rather
@@ -735,65 +968,45 @@ function Panel({
   })();
   const shown = data ? order(data.rows) : compact;
   const displayTotal = data ? data.total : total;
-  const max = Math.max(1, ...shown.map((r) => r.count));
+  const max = shown.reduce((m, r) => Math.max(m, r.count), 1);
+  const selectedValues = selected ?? EMPTY_SELECTED;
 
   return (
     <div className="flex min-h-0 flex-col">
       <CardHeader icon={headingIcon} title={title} />
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
-        <div className="max-h-[420px] overflow-y-auto px-3 py-2">
-          {shown.length === 0 && (
+        <VirtualList
+          items={shown}
+          rowHeight={ROW_HEIGHT}
+          maxHeight={420}
+          className="px-3 py-2"
+          getKey={(r) => r.key}
+          empty={
             <p className="py-6 text-center font-mono text-[13px] text-faint">no data</p>
+          }
+          renderItem={(r) => (
+            <PanelRow
+              row={r}
+              max={max}
+              total={displayTotal}
+              selectedValues={selectedValues}
+              dim={dim}
+              not={not}
+              icon={icon}
+              label={label}
+              onSelect={onSelect}
+            />
           )}
-          {shown.map((r) => {
-            const active = dim ? (selected ?? []).includes(r.key) : false;
-            // A positive filter dims the values it leaves out. A negative filter
-            // removes its values from the data, so the remaining rows are normal.
-            const filtering = (selected ?? []).length > 0;
-            const dimmed = filtering && !active && !not;
-            const Row = onSelect ? "button" : "div";
-            return (
-            <Row
-              key={r.key}
-              onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
-              className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
-                onSelect ? "hover:bg-panel-2" : ""
-              } ${dimmed ? "opacity-40" : ""}`}
-            >
-              <div
-                className={`absolute inset-y-[3px] right-0 ${icon ? "left-6" : "left-0"}`}
-              >
-                <div
-                  className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
-                  style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-                />
-              </div>
-              {icon && (
-                <span className="relative z-10 flex h-4 w-4 shrink-0 items-center justify-center text-fg select-none">
-                  {icon(r.key)}
-                </span>
-              )}
-              <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[13px] text-fg/90">
-                {label ? label(r.key) : r.key === "??" ? "unknown" : r.key}
-              </span>
-              <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[13px] text-fg/80">
-                {fmt(r.count)}
-              </span>
-              <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[13px] text-faint">
-                {pct(r.count, displayTotal)}
-              </span>
-            </Row>
-            );
-          })}
-        </div>
+        />
       </section>
     </div>
   );
-}
+});
 
-function Pages({
+const Pages = memo(function Pages({
   rows,
   total,
+  size,
   loadAll,
   dim,
   selected,
@@ -809,61 +1022,44 @@ function Pages({
   not?: boolean;
   onSelect?: (dim: string, value: string) => void;
 }) {
-  const { data } = useFullPanel(dim, loadAll, true);
+  const needsFull = size === undefined || size > rows.length;
+  const { data } = useFullPanel(dim, loadAll, needsFull);
   const compact = rows.slice(0, 16);
   const full = data
     ? data.rows.map((r) => ({ ...r, title: r.title ?? null }))
     : null;
   const shown = full ?? compact;
   const displayTotal = data ? data.total : total;
-  const max = Math.max(1, ...shown.map((r) => r.count));
+  const max = shown.reduce((m, r) => Math.max(m, r.count), 1);
+  const selectedValues = selected ?? EMPTY_SELECTED;
 
   return (
     <div className="flex min-h-0 flex-col">
       <CardHeader icon={FileText} title="pages" />
       <section className="min-h-0 flex-1 rounded border border-line bg-panel">
         <div className="px-3 py-2">
-          <div className="max-h-[420px] overflow-y-auto">
-            {shown.length === 0 && (
+          <VirtualList
+            items={shown}
+            rowHeight={ROW_HEIGHT}
+            maxHeight={420}
+            getKey={(r) => r.key}
+            empty={
               <p className="py-6 text-center font-mono text-[13px] text-faint">no data</p>
+            }
+            renderItem={(r) => (
+              <PagesRow
+                row={r}
+                max={max}
+                total={displayTotal}
+                selectedValues={selectedValues}
+                dim={dim}
+                not={not}
+                onSelect={onSelect}
+              />
             )}
-            {shown.map((r) => {
-              const active = dim ? (selected ?? []).includes(r.key) : false;
-              const filtering = (selected ?? []).length > 0;
-              const dimmed = filtering && !active && !not;
-              const Row = onSelect ? "button" : "div";
-              return (
-                <Row
-                  key={r.key}
-                  onClick={onSelect ? () => onSelect(dim!, r.key) : undefined}
-                  className={`relative flex w-full items-center gap-2 py-[3px] text-left ${
-                    onSelect ? "hover:bg-panel-2" : ""
-                  } ${dimmed ? "opacity-40" : ""}`}
-                >
-                  <div className="absolute inset-y-[3px] right-0 left-0">
-                    <div
-                      className="absolute inset-y-0 left-0 rounded-sm bg-line/60"
-                      style={{ width: `${Math.max(1, (r.count / max) * 100)}%` }}
-                    />
-                  </div>
-                  <span className="relative z-10 w-[300px] shrink-0 truncate font-mono text-[13px] text-fg/90">
-                    {r.key}
-                  </span>
-                  <span className="relative z-10 min-w-0 flex-1 truncate font-mono text-[13px] text-faint">
-                    {r.title ?? ""}
-                  </span>
-                  <span className="relative z-10 w-14 shrink-0 text-right font-mono text-[13px] text-fg/80">
-                    {fmt(r.count)}
-                  </span>
-                  <span className="relative z-10 w-10 shrink-0 text-right font-mono text-[13px] text-faint">
-                    {pct(r.count, displayTotal)}
-                  </span>
-                </Row>
-              );
-            })}
-          </div>
+          />
         </div>
       </section>
     </div>
   );
-}
+});

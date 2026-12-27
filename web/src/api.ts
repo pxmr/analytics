@@ -8,6 +8,8 @@ export type Meta = {
   services: CountRow[];
 };
 
+export type Measure = "views" | "sessions" | "visits";
+
 export type SeriesData = {
   x: number[];
   step?: number;
@@ -36,6 +38,7 @@ export type AudienceOverview = {
   os: CountRow[];
   country: CountRow[];
   screen: CountRow[];
+  signature: CountRow[];
   language: CountRow[];
   depth: CountRow[];
 };
@@ -52,6 +55,7 @@ export type AudienceSeries = SeriesData & {
   from: number;
   to: number;
   group?: AudienceGroup;
+  measure?: Measure;
   categories?: { key: string; count: number }[];
   interval: string;
   step: number;
@@ -74,6 +78,19 @@ export type AudienceVisits = {
   paths: VisitPath[];
 };
 
+export type SignatureIssue = {
+  rule: string;
+  label: string;
+  detail: string;
+};
+
+export type SignatureVerdict = {
+  state: "coherent" | "off";
+  issues: SignatureIssue[];
+  candidates: string[];
+  catalogAsOf: string;
+};
+
 export type SessionSummary = {
   session: string;
   first_ts: number;
@@ -92,6 +109,7 @@ export type SessionSummary = {
   country: string | null;
   region: string | null;
   city: string | null;
+  signature: SignatureVerdict;
 };
 
 export type AudienceSessions = {
@@ -115,6 +133,7 @@ export type SessionDetail = {
     region: string | null;
     city: string | null;
   } | null;
+  signature: SignatureVerdict | null;
   visits: {
     visit_id: string;
     source: string;
@@ -139,6 +158,7 @@ export type AudienceGroup =
   | "referrer"
   | "path"
   | "screen"
+  | "signature"
   | "query"
   | "city"
   | "region"
@@ -194,10 +214,13 @@ export const api = {
     group: AudienceGroup,
     filters: Filters,
     op: IncludeOp,
+    measure?: Measure,
     signal?: AbortSignal,
   ) =>
     get<AudienceSeries>(
-      `/api/audience/series?${qs(from, to)}&group=${group}${fqs2(filters)}&op=${op}`,
+      `/api/audience/series?${qs(from, to)}&group=${group}${
+        measure ? `&measure=${measure}` : ""
+      }${fqs2(filters)}&op=${op}`,
       signal,
     ),
   audienceVisits: (
@@ -217,7 +240,7 @@ export const api = {
     filters: Filters,
     op: IncludeOp,
     q: string,
-    limit: number,
+    limit: number | "all",
     offset: number,
     signal?: AbortSignal,
   ) =>
@@ -311,12 +334,16 @@ export const colorOf = (name: string, i: number) => {
   return `hsl(${Math.round((i * 137.508) % 360)} 65% 62%)`;
 };
 
-export const fmt = (n: number) =>
-  n >= 1_000_000
-    ? (n / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M"
-    : n >= 10_000
-      ? (n / 1_000).toFixed(1).replace(/\.0$/, "") + "k"
-      : n.toLocaleString("en-US");
+const compact = (value: number) => String(Math.round(value * 10) / 10);
+
+/** Fast fixed-format counts. Avoids Intl/toLocaleString on every row render. */
+export const fmt = (n: number) => {
+  if (n >= 1_000_000) return `${compact(n / 1_000_000)}M`;
+  if (n >= 10_000) return `${compact(n / 1_000)}k`;
+  if (n < 1_000) return String(n);
+  const digits = String(Math.trunc(n));
+  return `${digits.slice(0, -3)},${digits.slice(-3)}`;
+};
 
 export const pct = (n: number, total: number) =>
   total ? ((n / total) * 100).toFixed(n / total < 0.1 ? 1 : 0) + "%" : "0%";
