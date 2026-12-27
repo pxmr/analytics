@@ -105,7 +105,7 @@ Each session shows a verdict icon for its session-level signature
 - **✓ coherent** — no validation rule fired. This does not mean "human" or
   that a device model is known; only that nothing contradicts the recorded
   fields.
-- **? something's off** — at least one named rule fired, or a required field
+- **? questionable** — at least one named rule fired, or a required field
   is missing.
 
 The icon never filters or hides rows. Its tooltip shows the exact signature,
@@ -129,8 +129,8 @@ list every known match in one chip-list string, and an unlisted iOS screen (for
 example `iOS 1920 × 1080`) is flagged without claiming the session is a bot.
 
 The **signature check** visitor panel and `signature` chart dimension expose the two verdicts
-(`coherent` and `something's off`) as a normal filterable dimension. Clicking a
-row adds the usual visible chip (`signature = something's off`) and applies the
+(`coherent` and `questionable`) as a normal filterable dimension. Clicking a
+row adds the usual visible chip (`signature = questionable`) and applies the
 filter to the whole query. On load, `signature = coherent` is selected as a
 normal visible, removable chip; removing it shows every session.
 

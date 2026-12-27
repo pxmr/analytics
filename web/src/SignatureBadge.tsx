@@ -12,7 +12,7 @@ type Fields = {
 };
 
 export function signatureLabel(value: string) {
-  return value === "off" ? "something's off" : value;
+  return value;
 }
 
 function describeFields(fields: Fields) {
@@ -28,7 +28,7 @@ export function signatureTitle(verdict: SignatureVerdict, fields: Fields) {
   const lines = [
     verdict.state === "coherent"
       ? "Signature: coherent — no contradiction rules fired"
-      : "Signature: something's off",
+      : "Signature: questionable — one or more checks fired",
     describeFields(fields),
   ];
   if (verdict.candidates.length) {
@@ -82,7 +82,7 @@ export function SignatureBadge({
   return (
     <span
       role="img"
-      aria-label={coherent ? "signature coherent" : "signature something's off"}
+      aria-label={coherent ? "signature coherent" : "signature questionable"}
       title={title}
     >
       <SignatureStatusIcon state={verdict.state} size={size} />

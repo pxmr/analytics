@@ -85,7 +85,7 @@ export type SignatureIssue = {
 };
 
 export type SignatureVerdict = {
-  state: "coherent" | "off";
+  state: "coherent" | "questionable";
   issues: SignatureIssue[];
   candidates: string[];
   catalogAsOf: string;

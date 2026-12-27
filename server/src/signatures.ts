@@ -13,7 +13,7 @@ export type SignatureIssue = {
 };
 
 export type SignatureVerdict = {
-  state: "coherent" | "off";
+  state: "coherent" | "questionable";
   issues: SignatureIssue[];
   candidates: string[];
   catalogAsOf: string;
@@ -230,7 +230,7 @@ export function validateSignature(fields: SignatureFields): SignatureVerdict {
     family === "ios" && screen ? (IOS_SCREENS[screen.key] ?? []) : [];
 
   return {
-    state: issues.length ? "off" : "coherent",
+    state: issues.length ? "questionable" : "coherent",
     issues,
     candidates,
     catalogAsOf: IOS_CATALOG_AS_OF,
